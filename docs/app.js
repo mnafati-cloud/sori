@@ -6,154 +6,6 @@ const LS_KEY = "sori-state-v1";
 const SEED_BY_ID = {};
 SEED.items.forEach(it => SEED_BY_ID[it.id] = it);
 
-/* v77 : DISCRIMINANTS de glose — des mots coréens DISTINCTS partageaient une définition française
-   identique, donc en production FR→KR le prompt ne disait pas lequel produire (retour user 2026-07-14 :
-   « ça manque de trivia sur des mots proches »). On enrichit SEULEMENT ces gloses en collision d'un
-   discriminant court, clé = kr. La source de vérité reste Anki (tools/build_data.py) ; ce patch en
-   place survit à une régénération de data.js et se retire d'un bloc. Discriminants validés avec l'user. */
-const GLOSS_FIX = {
-  "공휴일":"Jour férié (officiel)", "휴일":"Jour de congé / repos",
-  "오래":"Longtemps (durée)", "오래간만":"Ça fait longtemps (qu'on s'est vus)",
-  "혼자":"Seul (sans personne autour)", "외롭다":"Se sentir seul (solitude)",
-  "떠나다":"Partir (quitter un lieu)", "출발하다":"Partir (se mettre en route)",
-  "역사":"Histoire (la discipline, le passé)",   /* 이야기 / 얘기 : discriminés plus bas (v150) */
-  "계획":"Plan (projet, intention)", "지도":"Plan (carte géographique)",
-  "임차하다":"Louer (prendre en location — locataire)", "임대하다":"Louer (donner en location — propriétaire)",
-  "경험":"Expérience (vécu personnel)", "경력":"Expérience (professionnelle)",
-  "힘들다":"Difficile (pénible, effort)", "어렵다":"Difficile (ardu, complexe)",
-  "분명하다":"Clair (évident, net)", "맑다":"Clair (limpide, ensoleillé)",
-  "어린이":"Enfant (les enfants, général)", "아이":"Enfant (gamin, petit)",
-  "아줌마":"Madame (familier, « tata »)", "아주머니":"Madame (poli)",
-  "휴지통":"Corbeille (à papier)", "쓰레기통":"Poubelle (ordures)",
-  "관심":"Intérêt (attention, curiosité)", "재미":"Intérêt (plaisir, amusement)",
-  "장소":"Endroit (lieu précis)", "곳":"Endroit (lieu, vague)",
-  "하지만":"Mais (courant)", "그러나":"Mais (écrit, formel)", "그렇지만":"Mais quand même / pourtant",
-  "항상":"Toujours (habituellement)", "언제나":"Toujours (en toute occasion)",
-  "가격":"Prix (tarif, commercial)", "값":"Prix (valeur, ce que ça vaut)",
-  "이렇다":"Être comme ceci (ce que je montre / présent)", "그렇다":"Être comme ça / c'est le cas (déjà évoqué)",
-  "그래서":"Donc (résultat)", "그러니까":"Donc (c'est pourquoi)",
-  /* v80 : PRÉVENTION (collisions de glose sans erreur encore — go user) : mêmes discriminants,
-     seulement là où la glose du mot est nue et la distinction nette (le jumeau est déjà marqué). */
-  "들어가다":"Entrer (en s'éloignant)", "들어오다":"Entrer (vers ici)",
-  "카페":"Café (le lieu)", "생선":"Poisson (à manger)",
-  "이제":"Désormais / à partir de maintenant", "지금":"Maintenant (à l'instant présent)",
-  "같이":"Ensemble (courant)", "함께":"Ensemble (soutenu)",
-  /* v82 : rapports in-app 16-17/07. Séries démonstratives 이/그/저 (le FR ne distingue pas ci/là/là-bas)
-     pour personnes ET choses ; verbe directionnel 나가다 (calque de 들어가다) ; interrogatifs 무슨/어느 ;
-     + note de polysémie sur l'HOMOGRAPHE 위 (estomac ↔ au-dessus — le coréen est ambigu, pas le français). */
-  "나가다":"Sortir (en s'éloignant)",
-  "이분":"Cette personne-ci (près de moi)", "그분":"Cette personne-là (près de toi / dont on parle)", "저분":"Cette personne là-bas (loin de nous deux)",
-  "이것":"Ceci (près de moi)", "그것":"Ça (près de toi / dont on parle)", "저것":"Ça là-bas (loin de nous deux)",
-  "무슨":"Quel type de… (quelle sorte de)", "어느":"Lequel (choix parmi un ensemble connu)",
-  "위":"Estomac (l'organe) — homonyme de « au-dessus / le haut »",   /* v139 : sans citer 위 (fuite de réponse) */
-  /* v92 : rapports in-app 18/07 (« Pas 나다 ? » sur 생기다 ; « différence avec 정류장 ? » sur 정거장) */
-  "나다":"Sortir, pousser (émaner de soi : bruit, odeur, fièvre, feuille)",
-  "생기다":"Apparaître, se former (survenir : problème, occasion)",
-  "정류장":"Arrêt de bus (le mot courant)",
-  "정거장":"Station, arrêt (terme large : train, métro)",
-  /* v117 : rapport in-app 21/07 (« quelle différence avec 그날 ? ») — gloses jumelles */
-  "이날":"Ce jour-là (récit/presse : le jour qu'on vient de mentionner)",
-  "그날":"Ce jour-là (courant : jour déjà évoqué)",
-  /* v139 : rapports 23-25/07 « la réponse est dans la question » — romanisations retirées */
-  "회":"Poisson cru (sashimi coréen)",
-  "만화":"Bande dessinée (BD coréenne)",
-  /* v142 : rapports 27/07 — romanisation 한복 retirée ; trio « aider » discriminé
-     (gloses 100 % FR : jamais de hangul ni de romanisation, la carte est en production) */
-  "한복":"Costume traditionnel coréen",
-  "돕다":"Aider (verbe de base, formel/écrit)",
-  "도와주다":"Aider quelqu'un, rendre service (le plus courant à l'oral)",
-  "거들다":"Donner un coup de main (seconder, aider ponctuellement)",
-  /* v143 : rapports 28/07 — « pas de différence avec 의미 ? » et « deux réponses possibles » (couleur verte) */
-  "뜻":"Sens, signification (mot pur coréen — aussi : intention, volonté)",
-  "의미":"Sens, signification (sino-coréen : plus formel, abstrait)",
-  "초록색":"Vert (le mot de tous les jours)",
-  "녹색":"Vert (plus formel/technique : feu vert, écologie)",
-  /* v145 : rapports 31/07-02/08 — intérieur (espace vs fond des choses) et taille (objet vs stature ;
-     le jumeau « stature d'une personne » est déjà marqué dans le seed) */
-  "안":"Intérieur, dedans (espace délimité — contraire de dehors)",
-  "속":"Intérieur, dedans (le fond des choses : ventre, cœur, contenu)",
-  "크기":"Taille, dimension (grandeur d'un objet)",
-  /* v150 : rapports 07/08 (« quelle différence avec 밑 »), 10/08 (« il faut mieux distinguer,
-     l'autre était juste aussi » — DEUX réponses réellement correctes) et 17/08 (paire
-     adjectif / verbe en -아·어하다). Gloses 100 % françaises : ni hangul ni romanisation, ces
-     textes servent d'ÉNONCÉ en production FR→KR. */
-  "아래":"Le bas, en dessous (position plus basse sur un axe : étage, rang, ligne)",
-  "밑":"Le dessous, la face inférieure (juste sous un objet, le fond)",
-  "아래에":"En dessous, plus bas (situé à un niveau inférieur)",
-  "밑에":"Sous, juste en dessous de (au contact ou directement sous)",
-  "또":"Encore (une fois de plus — la même chose se reproduit)",
-  "다시":"De nouveau (en recommençant, en reprenant depuis le début)",
-  "또다시":"Encore une fois de plus (insistance sur la répétition)",
-  /* famille adjectif d'émotion (état ressenti, décrit aussi une chose) / verbe d'action en
-     -아·어하다 (manifester l'émotion, prend un complément, sert pour la 3e personne) : les six
-     paires du deck reçoivent le même discriminant, la confusion est systématique. */
-  "슬프다":"Être triste (état ressenti ; décrit aussi une chose : un film triste)",
-  "슬퍼하다":"S'attrister, manifester du chagrin (verbe d'action — le chagrin d'autrui)",
-  "기쁘다":"Être content, joyeux (état ressenti)",
-  "기뻐하다":"Se réjouir, manifester sa joie (verbe d'action — la joie d'autrui)",
-  "무섭다":"Faire peur, être effrayant (ou : avoir peur — état ressenti)",
-  "무서워하다":"Redouter, avoir peur de (verbe d'action, avec un complément)",
-  "좋다":"Être bon, plaire (état : c'est bien, ça me plaît)",
-  "좋아하다":"Aimer, apprécier (verbe d'action, avec un complément)",
-  "싫다":"Déplaire, être pénible (état : ça me déplaît)",
-  "싫어하다":"Détester, ne pas aimer (verbe d'action, avec un complément)",
-  "부럽다":"Être enviable, faire envie (état : ça me fait envie)",
-  "부러워하다":"Envier, jalouser (verbe d'action — l'envie d'autrui)",
-  /* v150 : collisions ACTIVES restantes — gloses françaises strictement identiques sur des
-     cartes déjà étudiées (scan du seed après application de cette table). En production, deux
-     cartes portant le même énoncé rendent une des deux réponses injustement fausse. */
-  "이야기":"Histoire, récit (forme pleine)",
-  "얘기":"Histoire, récit (forme contractée, à l'oral)",
-  "자다":"Dormir (le verbe courant)",
-  "잠자다":"Dormir d'un sommeil (tournure imagée, plus littéraire)",
-  "식당":"Restaurant, salle à manger (le mot de tous les jours ; aussi la cantine)",
-  "음식점":"Établissement de restauration (terme général des enseignes)",
-  "색깔":"Couleur (le mot courant, la teinte concrète)",
-  "색":"Couleur (forme brève, qui sert à composer les noms de couleurs)",
-  "핸드폰":"Téléphone portable (registre familier, à l'oral)",
-  "휴대폰":"Téléphone portable (mot standard, écrit et officiel)",
-  "요리법":"Méthode de cuisine, façon de préparer un plat",
-  "레시피":"Recette de cuisine (la fiche : ingrédients et étapes)",
-  "많다":"Être nombreux, y en avoir beaucoup (verbe d'état)",
-  "많이":"Beaucoup (adverbe : modifie un verbe)",
-  /* v151 : rapport 19/08 — adverbe de FRÉQUENCE confondu avec un adverbe de DEGRÉ ; le
-     premier collisionnait en plus avec les deux autres « toujours » déjà discriminés. */
-  "늘":"Toujours, sans arrêt (fréquence : jour après jour, sans interruption)",
-  "완전히":"Complètement, entièrement (degré : à 100 %, pas à moitié)",
-  /* v152 : rapports du 20/08. Les deux premières paires portaient des gloses que l'utilisateur
-     lisait — à raison — comme identiques ; le garde-fou de pickDistractors les empêche
-     désormais de se retrouver dans le même QCM, ces gloses les séparent pour de bon. */
-  "남자":"Homme (l'individu : un homme, un type)",
-  "남성":"Le masculin, le sexe masculin (catégorie, registre formel)",
-  "자판기":"Distributeur automatique (le mot courant, forme brève)",
-  "자동판매기":"Distributeur automatique (appellation complète, officielle)",
-  "변하다":"Changer de nature, se transformer (la chose elle-même devient autre)",
-  "바뀌다":"Être remplacé, permuté (une chose cède la place à une autre)",
-  /* v158 : rapports 21-22/08 — épais/fin se dit DIFFÉREMMENT selon la forme de l'objet :
-     plat (livre, tissu, couche) ou allongé (bras, fil, trait). Les quatre mots du carré
-     reçoivent le même discriminant. */
-  "두껍다":"Épais (objet plat : livre, vêtement, couche)",
-  "얇다":"Fin, peu épais (objet plat : papier, tissu, tranche)",
-  "굵다":"Gros, épais (objet allongé : bras, fil, trait — le diamètre)",
-  "가늘다":"Fin, mince (objet allongé : fil, doigt, voix fluette — le diamètre)",
-  /* v169 : totalité — préciser l'emploi demandé, sans prétendre que les sens sont exclusifs. */
-  "전체":"L'ensemble considéré comme un tout (par opposition à une partie)",
-  "전부":"Tout, sans rien laisser ; en totalité (nom ou adverbe)",
-  "전":"Tout le… / le… entier (déterminant placé devant un nom)",
-  /* v195 : distinguer l'action, le service et le colis, dont les usages se recoupent. */
-  "배달":"Livraison au destinataire (notamment repas à domicile)",
-  "택배":"Livraison de colis par transporteur ; colis ainsi livré",
-  "소포":"Colis postal (le paquet que l’on envoie)",
-  "배송":"Expédition et acheminement d’une commande (suivi logistique)",
-  /* v202 : « bien sûr / évidemment » ne permettait pas de choisir le mot à produire.
-     Préciser l'emploi dès la question ; les notes rappellent que les sens se recoupent. */
-  "물론":"Bien sûr, certes (adverbe : on admet un fait, même avant « mais… »)",
-  "당연히":"Tout naturellement, évidemment (adverbe : c’est normal, attendu)",
-  "그럼요":"Mais oui, bien sûr ! (réponse polie pour confirmer ou accepter)",
-  "당연하죠.":"Ça va de soi ! (réponse polie : c’est normal, évident)"
-};
-SEED.items.forEach(it => { if(GLOSS_FIX[it.kr]) it.fr = GLOSS_FIX[it.kr]; });
-
 /* ===== cartes VERSO (production FR→KR) — Phase 2 =====
    Chaque MOT a une carte "recto" (compréhension KR→FR, id de base, état dans ST.items[id])
    ET une carte "verso" (production FR→KR, id = base + REV, état séparé dans ST.items[revId]).
@@ -234,11 +86,6 @@ const XP_LEVELS = [[0,"9급"],[1000,"8급"],[2500,"7급"],[5000,"6급"],[8000,"5
                    [12000,"4급"],[17000,"3급"],[23000,"2급"],[30000,"1급"],[40000,"초단"]];
 function levelName(xp){ let n=XP_LEVELS[0][1]; for(const [t,l] of XP_LEVELS){ if(xp>=t) n=l; } return n; }
 const EXTRA = (typeof window!=="undefined" && window.EXTRA) || {};
-/* v28 : gamification mise en veille — à réintroduire un jour SOUS FORME DE CÉLÉBRATION
-   (animation/son), pas comme un bloc qui apparaît. Modules TOUJOURS chargés, données
-   préservées (ST.qdone, ST.exams intacts). Repasser à true pour réafficher tel quel. */
-const SHOW_QUESTS = false;   // quêtes du jour + badges (quests.js)
-const SHOW_EXAM   = false;   // bilan de niveau périodique (exam.js)
 /* v138 : save() COALESCÉ — l'état fait ~520 Ko (rlog 8000 entrées) et chaque réponse
    déclenchait PLUSIEURS sérialisations+écritures synchrones complètes (mesuré : ~1 Mo et
    ~320 ms bloquantes par carte, CPU bridé ×6 — « l'app rame »). Toutes les demandes d'un
@@ -638,20 +485,6 @@ function openInfo(title, body){
   back.addEventListener("click", e=>{ if(e.target===back) back.remove(); });
   document.body.appendChild(back);
 }
-/* test de niveau adaptatif en surcouche (placement.js) — estime la bande CEFR/TOPIK */
-function openPlacement(){
-  const back = el(`<div class="modal-back"></div>`);
-  const box = el(`<div style="width:100%; max-width:560px; max-height:92vh; overflow:auto"></div>`);
-  back.appendChild(box);
-  back.addEventListener("click", e=>{ if(e.target===back){ back.remove(); render(); } });  // tap dehors = abandonner
-  document.body.appendChild(back);
-  SORI_PLACEMENT.renderTest(box, {
-    items: BASE_IDS.map(eff).map(it=>({ id:it.id, kr:it.kr, fr:it.fr, type:it.type, cefr:(EXTRA[it.id]||{}).cefr })),   // test de niveau = mots de base (dormant depuis v49)
-    speak: (kr,id)=>speak(kr,id),
-    onFinish: r=>{ ST.placement = Object.assign({ date: todayStr() }, r); save(); },
-    onExit: ()=>{ back.remove(); render(); }
-  });
-}
 function streak(){ return ENGINE.computeStreak(ST.log, todayStr(), addDays); }
 
 /* ================= audio : MP3 natifs prioritaires, TTS en secours ================= */
@@ -731,8 +564,8 @@ function ttsSpeak(text){
    génériques si ST.set.fsrsPersonal===false (rollback 1-clic). Les poids ne sont JAMAIS stockés
    dans l'état — seul le booléen l'est — pour qu'un refit d'engine.js atteigne l'utilisateur. */
 function fsrsW(){ return (ST.set.fsrsPersonal !== false ? ENGINE.FSRS.W_PERSONAL : ENGINE.FSRS.W) || ENGINE.FSRS.W; }
-  // repli || ENGINE.FSRS.W : si un app.js neuf voyait un engine.js périmé sans W_PERSONAL (course de
-  // propagation CDN < 1 s), markKnown indexe WW[3] directement — sans ce garde il lèverait un TypeError.
+  // repli || ENGINE.FSRS.W : un app.js neuf peut voir un engine.js périmé sans W_PERSONAL (course de
+  // propagation CDN < 1 s).
 function rescuePrior(it){ return (it.itv || 0) <= 1 ? (it.sk | 0) : 0; }
 function scheduleGrade(it, grade, raw, day){
   return ENGINE.fsrsSchedule(it, grade, day, {w:fsrsW(), retention:ST.set.fsrsRetention || 0.9,
@@ -798,27 +631,6 @@ function logReview(id, G, elapsed, kind, rt, raw, prior, day){
   if(UNDO) UNDO.rlogPushed = true;   // marqueur consommé par undoLast (fiable même à RLOG_CAP)
   save();   // le push arrive APRÈS le save() de setItem → persister explicitement
 }
-/* « je le sais déjà » : fast-track d'un mot déjà connu → planifié LOIN, sans le tester.
-   PAS de journal FSRS (ce n'est pas un vrai rappel, ça biaiserait le fit). FSRS & Classique. */
-function markKnown(id){
-  const t = todayStr();
-  if(ST.set.scheduler !== "legacy"){
-    const WW = fsrsW();
-    const S = Math.max(21, WW[3]);                          // stabilité confortable (poids actifs)
-    const D = Math.round(ENGINE.fsrsInitD(4, WW)*1000)/1000; // difficulté « Facile »
-    const i = ENGINE.fuzzInterval(ENGINE.fsrsNextInterval(S, ST.set.fsrsRetention||0.9, ENGINE.EASE.MAX_ITV),
-                                  id + "|" + t, ENGINE.EASE.MAX_ITV);   // v68 : fuzz aussi (sinon cohorte « Je le sais » synchronisée)
-    setItem(id, { s:5, i, d:addDays(t,i), S:Math.round(S*1000)/1000, D });
-  } else {
-    setItem(id, { s:5, i:21, d:addDays(t,21) });
-  }
-  /* v65 : compteur quotidien (télémétrie) — l'usage du fast-track était invisible à l'analyse
-     (pas de rlog, exprès) ; il fallait l'inférer par heuristique S-sans-journal. */
-  const l = ST.log[t] || (ST.log[t] = {ok:0,ko:0,n:0,listen:0});
-  l.known = (l.known||0) + 1;
-  save();
-}
-
 /* rang d'introduction des nouvelles cartes : plus petit = introduit en premier.
    Priorité au NIVEAU (A1 avant C1 — donc les mots les plus fréquents d'abord),
    puis, à niveau égal, les MOTS avant les PHRASES (une phrase suppose de connaître ses mots).
@@ -1115,9 +927,6 @@ function renderExercices(){
   };
   if(window.SORI_NUMBERS) launch("Les nombres à l'oreille", "", openNumbers);
   if(window.SORI_GRAMEX && window.SORI_GRAMMAR) launch("Grammaire", "", openGramex);
-  /* 🧩 Structure de phrase : RETIRÉ de l'onglet en v67 (user : « je n'en vois pas l'intérêt »).
-     structure.js reste chargé mais DORMANT (comme placement.js) ; le contenu EXTRA[id].base
-     (981 phrases) et ST.strPos restent — réactivable en recâblant ce bloc (cf. MAINTENANCE v59/v62). */
   if(window.SORI_SCENARIOS && window.SCENARIOS)
     launch("Les scènes — joue ta réplique", window.SCENARIOS.length + " scènes", openScenes);
   renderExercicesSuite();
@@ -1506,29 +1315,13 @@ function renderReview(){
       if(!q.length){ alert("Bravo — tu as déjà commencé toutes les cartes du deck !"); return; }
       Q = q; QPOS = 0; BONUS = false; FAILPOS.clear(); CONSOL.clear(); REPRISE_IDS.clear(); render();
     };
-    /* 🎯 quêtes du jour en mode compact (fin de session) — masqué v28 (SHOW_QUESTS) */
-    if(SHOW_QUESTS && window.SORI_QUESTS){
-      const qd = (ST.qdone && ST.qdone.d===t) ? ST.qdone : (ST.qdone = {d:t, ids:{}});
-      SORI_QUESTS.renderCard($screen, {
-        today: t, log: ST.log, compact: true,
-        state: { xp: ST.xp||0, streak: streak(), qdone: qd.ids },
-        onClaim: (id, bonus)=>{
-          qd.ids[id] = true;
-          ST.xp = (ST.xp||0) + bonus;
-          const ld = ST.log[t] || (ST.log[t]={ok:0,ko:0,n:0,listen:0});
-          ld.xp = (ld.xp||0) + bonus;
-          save(); render();
-        }
-      });
-    }
     return;
   }
   const it = eff(Q[QPOS]);
   /* carte mise de côté (rangée par le nettoyage niveau) : on la saute, même si elle traîne
      encore dans une session sauvegardée. Garde l'effet du nettoyage sans aucune UI. */
   if(it.sus){ QPOS++; saveSess(); return renderReview(); }
-  /* v106 : bouton « Je le sais » retiré (jamais utilisé — 0 fois en 15 jours de données ;
-     markKnown reste défini, dormant). .rev-top/.rev-count : en Takbon la barre est masquée
+  /* .rev-top/.rev-count : en Takbon la barre est masquée
      et le compteur devient l'affichage principal (themes.css). */
   const head = el(`<div class="rev-top">
     <div class="progressbar"><div style="width:${Math.round(100*QPOS/Q.length)}%"></div></div>
@@ -1690,20 +1483,6 @@ function reviewMoreQueue(n){
     || (b.ko-a.ko)                                        // puis les plus souvent ratées
     || (a.id<b.id?-1:1));                                 // départage stable
   return shuffle(cands.slice(0,n).map(it=>it.id));
-}
-/* boss fight — DORMANT (aucun bouton câblé depuis v42 ; audit v68). Si réactivé : refuser de
-   démarrer si ST.sess existe (sinon écrase la session en cours) et recalculer PENDING. */
-function bossCandidates(){
-  return ALL_IDS.map(eff).filter(it=>it.enemy && !it.sus && it.stage>=1 && it.stage<=4)
-    .sort((a,b)=>a.stage-b.stage || (a.ko-b.ko));
-}
-function startBoss(){
-  const c = bossCandidates().slice(0,20).map(it=>it.id);
-  if(!c.length) return;
-  Q = shuffle(c); QPOS = 0; BONUS = false;   // vraies révisions : ça compte pour la planif
-  TAB = "review";
-  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active", x.dataset.tab==="review"));
-  saveSess(); render();
 }
 /* découpe une phrase KR en eojeol (mots séparés par des espaces).
    DOIT correspondre exactement au découpage qui a servi à générer EXTRA[id].gl
@@ -2138,82 +1917,6 @@ function exoBuild(it){
   $screen.appendChild(card);
 }
 
-/* ---------- mode Écoute ---------- */
-let LQ=null, LPOS=0, LSCORE=0;
-function renderListen(){
-  /* Écoute = UNIQUEMENT l'entraîneur de NOMBRES à l'oreille (numbers.js).
-     v42 : écoute passive (player) + compréhension QCM/dictée retirées (peu utiles).
-     Le code du QCM plus bas est conservé mais devenu inatteignable (return ci-dessous) —
-     réactivable en retirant player/QCM du masquage. */
-  if(window.SORI_NUMBERS){
-    SORI_NUMBERS.renderCard($screen, {
-      speak: (txt)=>ttsSpeak(txt),
-      onAnswer: (ok)=>logAnswer(ok, "nombres")
-    });
-  } else {
-    $screen.appendChild(el(`<div class="card center"><p class="dim">Entraîneur de nombres indisponible.</p></div>`));
-  }
-  return;
-  if(!("speechSynthesis" in window)){
-    $screen.appendChild(el(`<div class="card center"><h2>👂 Écoute</h2>
-      <p class="dim">La synthèse vocale n'est pas disponible sur cet appareil.</p></div>`));
-    return;
-  }
-  if(!LQ){
-    const pool = ALL_IDS.map(eff).filter(it=>it.stage>=2 && it.type==="word");
-    shuffle(pool); LQ = pool.slice(0, ST.set.listenN||10).map(it=>it.id); LPOS=0; LSCORE=0;
-    if(!LQ.length){
-      $screen.appendChild(el(`<div class="card center"><h2>👂 Écoute</h2>
-        <p class="dim">Étudie d'abord quelques mots en mode Réviser.</p></div>`));
-      LQ=null; return;
-    }
-  }
-  if(LPOS>=LQ.length){
-    autoCloudBackup();                       // fin de bloc Écoute → sauvegarde cloud (throttle 5 min)
-    $screen.appendChild(el(`<div class="card center"><div class="done-banner">👂</div>
-      <h2>${LSCORE} / ${LQ.length}</h2><p class="dim">compréhension à l'oreille</p>
-      <button class="btn" id="again" style="margin-top:10px">Encore une série</button></div>`));
-    document.getElementById("again").onclick=()=>{ LQ=null; render(); };
-    return;
-  }
-  const it = eff(LQ[LPOS]);
-  EXO_T0 = Date.now();
-  /* une fois sur deux : dictée — on choisit le HANGUL entendu (distracteurs sosies) */
-  const dictee = LPOS % 2 === 1;
-  const field = dictee ? "kr" : "fr";
-  const ds = distractors(it, 3, field);
-  const opts = shuffle([it.id, ...ds]);
-  const card = el(`<div class="card center">
-    <div class="dim">Écoute ${LPOS+1}/${LQ.length} — ${dictee?"quel mot as-tu entendu ?":"qu'est-ce que ça veut dire ?"}</div>
-    <button class="speak" style="font-size:3rem; margin:14px 0">🔊</button>
-    <div class="opts"></div>
-    <div class="feedback" style="min-height:2.4em; margin-top:10px"></div></div>`);
-  card.querySelector(".speak").onclick=()=>speak(it.kr, it.id);
-  const box = card.querySelector(".opts");
-  opts.forEach(id=>{
-    const o=SEED_BY_ID[id];
-    const b = el(`<button ${dictee?'class="kr"':""}>${esc(dictee?o.kr:o.fr)}</button>`);
-    b.onclick=()=>{
-      const ok=id===it.id;
-      box.querySelectorAll("button").forEach(x=>x.disabled=true);
-      b.classList.add(ok?"good":"bad");
-      if(ok) LSCORE++;
-      else {
-        const target = dictee ? SEED_BY_ID[it.id].kr : SEED_BY_ID[it.id].fr;
-        [...box.children].find(x=>x.textContent===target)?.classList.add("good");
-      }
-      card.querySelector(".feedback").innerHTML = `<span class="kr">${esc(it.kr)}</span> — ${esc(it.fr)}`;
-      logAnswer(ok, dictee?"dictee":"listen", null, EXO_T0 ? Date.now()-EXO_T0 : 0);
-      LPOS++;
-      setTimeout(render, ok?800:1700);
-    };
-    box.appendChild(b);
-  });
-  $screen.appendChild(card);
-  const speakOnLand = !NAV;   // pas de son auto si on vient juste d'arriver sur l'onglet Écoute
-  setTimeout(()=>{ if(speakOnLand) speak(it.kr, it.id); }, 250);
-}
-
 /* ---------- Stats & réglages ---------- */
 /* accueil = Progrès : LANCEUR (action d'abord) puis métriques. */
 /* ===== historique de maîtrise (pour suivre la progression de niveau dans le temps) =====
@@ -2264,8 +1967,6 @@ function renderStats(){
     document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active", x.dataset.tab==="review"));
     NAV=true; render(); NAV=false;
   };
-  /* test de niveau one-shot retiré (v49) : les barres « maîtrise par niveau » sont plus
-     fiables et toujours à jour. placement.js reste chargé mais dormant (réactivable). */
   $screen.appendChild(launch);
   if(productionModule()) productionModule().renderProgress($screen,{
     state:ST.production,today:t,known:productionWords(),enabled:ST.set.production!==false,
@@ -2336,40 +2037,6 @@ function renderStats(){
       ${leeches.slice(0,8).map(x=>`<span class="pill">${esc(x.kr)}</span>`).join("")}${leeches.length>8?"…":""}</p></div>`));
   }
 
-  /* 🎯 quêtes du jour + badges (quests.js) — état additif ST.qdone — masqué v28 (SHOW_QUESTS) */
-  if(SHOW_QUESTS && window.SORI_QUESTS){
-    const qd = (ST.qdone && ST.qdone.d===t) ? ST.qdone : (ST.qdone = {d:t, ids:{}});
-    SORI_QUESTS.renderCard($screen, {
-      today: t, log: ST.log,
-      state: { xp: ST.xp||0, streak: streak(),
-        itemsSummary: { matures: items.filter(it=>it.stage>=4).length,
-          beatenEnemies: beaten, totalEnemies: enemies.length,
-          stage3plus: items.filter(it=>it.stage>=3).length, totalItems: items.length },
-        scen: ST.scen||{}, examCount: (ST.exams||[]).length, qdone: qd.ids },
-      onClaim: (id, bonus)=>{
-        qd.ids[id] = true;
-        ST.xp = (ST.xp||0) + bonus;
-        const ld = ST.log[t] || (ST.log[t]={ok:0,ko:0,n:0,listen:0});
-        ld.xp = (ld.xp||0) + bonus;
-        save(); render();
-      }
-    });
-  }
-
-  /* 🎓 bilan de niveau périodique (exam.js) — historique additif ST.exams — masqué v28 (SHOW_EXAM) */
-  if(SHOW_EXAM && window.SORI_EXAM){
-    ST.exams = ST.exams || [];
-    SORI_EXAM.renderCard($screen, {
-      items: items, extra: EXTRA,
-      speak: (kr,id)=>speak(kr,id),
-      history: ST.exams,
-      onFinish: r => { ST.exams.push(Object.assign({}, r, {date: todayStr()})); save(); },
-      onExit: () => render()
-    });
-  }
-
-  /* ⚔️ Boss fight retiré de Stats (v28) : c'est une ACTION, il reste accessible en fin de session. */
-
   /* avertissement voix coréenne absente (sinon accent français sur le hangul !) */
   if(koVoiceMissing()){
     $screen.appendChild(el(`<div class="card" style="border-color:var(--ko)">
@@ -2421,7 +2088,10 @@ function renderStats(){
 function openSettings(){
   const back = el(`<div class="modal-back"></div>`);
   let unsubscribeDownloads=()=>{};
-  const closeSettings=()=>{unsubscribeDownloads();back.remove();};
+  /* Retirer la surcouche ôte le focus d'un champ : « change » se déclenche pendant le retrait et
+     rappelle closeSettings (erreur du 31/12, au collage du jeton). Un seul passage. */
+  let closed=false;
+  const closeSettings=()=>{if(closed)return;closed=true;unsubscribeDownloads();back.remove();};
   const set = el(`<div class="card modal wide settings"><h2>Réglages</h2>
     <label>Nouvelles cartes / jour <input type="number" id="npd" min="0" max="50" value="${ST.set.newPerDay}"></label>
     <label>Taille max de session <input type="number" id="smax" min="20" max="500" step="10" value="${ST.set.sessionMax||120}"></label>
@@ -2558,7 +2228,7 @@ function openSettings(){
   if(dlimg)dlimg.onclick=()=>downloadMedia("images");
   set.querySelector("#dlaudio").onclick=()=>downloadMedia("audio");
   set.querySelector("#dlpause").onclick=()=>window.SORI_OFFLINE?.pause();
-  set.querySelector("#ghtok").onchange = e=>{ setGhToken(e.target.value); e.target.value=""; closeSettings(); openSettings(); };
+  set.querySelector("#ghtok").onchange = e=>{ setGhToken(e.target.value); e.target.value=""; if(closed) return; closeSettings(); openSettings(); };
   set.querySelector("#cloud").onclick = async ()=>{
     const st = set.querySelector("#cloudstatus");
     st.textContent = "Envoi en cours…";

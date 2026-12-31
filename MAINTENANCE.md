@@ -15,6 +15,22 @@
 
 ## Sommaire
 
+**v211 — Entretien : code, chargement, traductions, documentation.**
+
+- **Réglages** : coller le jeton puis fermer pouvait lever « Failed to execute 'remove' ». Retirer la surcouche ôte le
+  focus du champ, ce qui déclenche `change` pendant le retrait. `closeSettings` ne passe plus qu'une fois et le jeton
+  reste enregistré dans tous les cas (couvert par `ui_repairs_smoke.cjs`).
+- **Code inatteignable retiré d'app.js** : `openPlacement`, `markKnown`, `startBoss`/`bossCandidates`, `renderListen`,
+  blocs `SHOW_QUESTS`/`SHOW_EXAM`. `player`, `exam`, `quests`, `structure` et `placement` ne sont plus chargés ni mis en
+  cache. Fichiers, tests, identifiants et clés d'état restent en place.
+- **Traductions à la source** : la table `GLOSS_FIX` d'app.js devient `tools/gloses.json`, appliquée à `docs/data.js` par
+  `tools/apply_gloses.mjs` et par `build_data.py` (recette R2 bis). `story_sens.mjs` lit directement le deck.
+- **Accents** : environ 5 500 textes français corrigés (traductions, exemples, notes, mot-à-mot). Contrôle : seuls des
+  accents changent, aucun caractère coréen, exemple, niveau ou identifiant n'est modifié.
+- **Neuf paires A1-A2 à traduction identique** départagées ; un test interdit le retour d'un doublon à ces niveaux.
+- **Illustrations** : la fiche garde la traduction du jour de sa validation ; les tests tolèrent les accents et les
+  précisions de `gloses.json`, rien d'autre. Cache applicatif `sori-v211`.
+
 **v210 — 200 illustrations de gestes et d’échanges.**
 
 Le lot `gestes-et-echanges-2026-11-24` couvre 11 mots A1, 24 A2, 61 B1, 57 B2 et 47 C1.
@@ -173,7 +189,7 @@ horizontal ni notation à la simple révélation.
 Les fiches 물론, 당연히, 그럼요 et 당연하죠. avaient des traductions françaises
 quasiment identiques. Leurs consignes précisent désormais, avant toute réponse,
 l’admission d’un fait (« certes… mais… »), le caractère normal ou attendu,
-l’accord poli ou l’évidence partagée. Ces indications passent par `GLOSS_FIX`,
+l’accord poli ou l’évidence partagée. Ces indications passent par `GLOSS_FIX` (`tools/gloses.json` depuis v211),
 avant la création des versos, et s’appliquent aussi au dictionnaire.
 
 Quatre notes comparatives expliquent les recoupements réels, sans présenter les
@@ -1420,13 +1436,16 @@ Le cache `sori-image-store` doit être préservé à l'activation du worker, com
 
 ```
 <head>  : style.css → themes.css → themes.js     (thème posé AVANT le premier rendu)
-<body>  : data.js → extra.js → audio/index.js → player.js → engine.js
-          → events-data.js → events.js → search.js → exam.js
-          → scenarios-data.js → scenarios.js → quests.js → typing.js → numbers.js → app.js
+<body>  : data.js → extra.js → audio/index.js → engine.js → events-data.js → events.js → search.js
+          → scenarios-data.js → scenarios.js → typing.js → numbers.js → grammar-data.js → grammar.js
+          → gramex.js → story-data.js → story-sens.js → story.js → conversation.js → backup.js
+          → production-data.js → production.js → images-data.js → offline.js → images.js
+          → progress.js → keyboard.js → first-recall.js → app.js
           → (script inline) enregistrement du service worker
 ```
 
 Règles de cet ordre :
+- `player`, `exam`, `quests`, `structure` et `placement` sont en réserve : non chargés depuis la v211 ;
 - `themes.js` DOIT être dans `<head>`, après le `<meta name="theme-color">` et les `<link>` CSS
   (sinon flash de thème au chargement) ;
 - chaque `*-data.js` se charge AVANT son moteur (`events-data.js` avant `events.js`, etc.) ;
@@ -1474,9 +1493,9 @@ mainteneur de toucher un module sans risquer la progression :
 | `events-data.js` | `window.EVENTS_DATA = [...]` (données pures) | — | LE fichier à éditer pour gérer un événement (R10 / MAINTENANCE-EVENTS.md). Zéro logique dedans. |
 | `events.js` | `SORI_EVENTS.renderCards(container, {today, log, dismissed, onDismiss})` + `pure.activeEvents / pure.eventProgress` | Haut de `renderStats()`. Masquage persisté par app.js dans `ST.evDismiss` via `onDismiss(id)` | Zéro localStorage. 0 événement actif ⇒ ne rend RIEN. Type inconnu ignoré sans crash. |
 | `search.js` | `SORI_SEARCH.renderPanel(container, {items, extra, onSpeak})` + `pure.normFr / choseong / isChoseongQuery / buildIndex / search` | `renderTrip()` (« Mon dictionnaire ») | N'écrit AUCUN état (ni ST, ni localStorage). Audio délégué via `onSpeak(kr, id)`. Index construit une fois (contenu statique), `stage`/`theme` rafraîchis aux rendus suivants. |
-| `exam.js` | `SORI_EXAM.renderCard(container, {items, extra, speak, history, onFinish, onExit, random})` + `pure.buildExam / summarize / gradeOf / availability` | `renderStats()`. Historique = `ST.exams` (lecture seule), résultat ajouté par app.js via `onFinish(r)` (qui pose la date et `save()`) | **ZÉRO effet sur la planification** — rien ne va vers engine.js, aucun stage/itv/due ne bouge. Zéro localStorage. RNG injectable (tests). Deck étudié < 20 questions possibles ⇒ bouton remplacé par un message. **Masqué depuis v28** (`SHOW_EXAM=false` en tête d'app.js — module chargé, `ST.exams` intact ; repasser à `true` pour réafficher). **3 PROFILS** choisis sur la carte (`beginner` 🌱 A1-A2 thèmes a2:: seulement, strates 5/5/2 ; `standard` 🎯 A2-B1 tout le deck, le bilan classique ; `advanced` 🔥 B1+ stage ≥ 3, thèmes b1/b2 pondérés ×2, distracteurs `conf` sans cadeau) — le profil n'est PAS dans l'API, il vit dans le module. **Chrono 10 min optionnel** : ne bloque JAMAIS l'examen, il CONSTATE le dépassement. **Champs ADDITIFS** sur le résultat : `profile` et `timeSec`/`overtime` (une entrée `ST.exams` sans `profile` compte comme `standard`). **Rétrocompat prouvée** : `buildExam(items, rnd)` (2 args) === `buildExam(items, rnd, "standard")`, même flux RNG. |
-| `quests.js` | `SORI_QUESTS.renderCard(container, {today, log, state, onClaim, compact})` + `pure.dailyQuests / questProgress / claimable / badges` | 2 endroits (fin de session `renderReview()` `compact:true` ET `renderStats()` complet), **tous deux gardés par `SHOW_QUESTS`** | **Masqué depuis v28** (`SHOW_QUESTS=false` en tête d'app.js — module chargé, `ST.qdone` intact ; repasser à `true` pour réafficher). Zéro localStorage. Réclamation → `onClaim(questId, bonusXp)` : app.js pose `ST.qdone.ids[id]=true` et crédite l'XP. **Ids de quêtes et de badges ÉTERNELS** (P11). Retour prévu SOUS FORME DE CÉLÉBRATION (animation/son), pas un bloc statique. |
-| `player.js` | `SORI_PLAYER.renderCard(container, {tracks, rate, audioBase})`, `.stop()`, `pure.MODES / filterTracks` | **DORMANT depuis v42** — chargé par index.html mais plus branché nulle part (aucun appel `SORI_PLAYER` dans app.js) | Zéro localStorage, zéro écriture ST. UN SEUL élément `Audio` réutilisé (exigence Android/MediaSession). Utilitaires recopiés volontairement (zéro couplage). |
+| `exam.js` | `SORI_EXAM.renderCard(container, {items, extra, speak, history, onFinish, onExit, random})` + `pure.buildExam / summarize / gradeOf / availability` | `**EN RÉSERVE** (non chargé depuis v211 ; était dans `renderStats()`). Historique = `ST.exams` (lecture seule), résultat ajouté par app.js via `onFinish(r)` (qui pose la date et `save()`) | **ZÉRO effet sur la planification** — rien ne va vers engine.js, aucun stage/itv/due ne bouge. Zéro localStorage. RNG injectable (tests). Deck étudié < 20 questions possibles ⇒ bouton remplacé par un message. **Masqué depuis v28** (`SHOW_EXAM=false` en tête d'app.js — module chargé, `ST.exams` intact ; repasser à `true` pour réafficher). **3 PROFILS** choisis sur la carte (`beginner` 🌱 A1-A2 thèmes a2:: seulement, strates 5/5/2 ; `standard` 🎯 A2-B1 tout le deck, le bilan classique ; `advanced` 🔥 B1+ stage ≥ 3, thèmes b1/b2 pondérés ×2, distracteurs `conf` sans cadeau) — le profil n'est PAS dans l'API, il vit dans le module. **Chrono 10 min optionnel** : ne bloque JAMAIS l'examen, il CONSTATE le dépassement. **Champs ADDITIFS** sur le résultat : `profile` et `timeSec`/`overtime` (une entrée `ST.exams` sans `profile` compte comme `standard`). **Rétrocompat prouvée** : `buildExam(items, rnd)` (2 args) === `buildExam(items, rnd, "standard")`, même flux RNG. |
+| `quests.js` | `SORI_QUESTS.renderCard(container, {today, log, state, onClaim, compact})` + `pure.dailyQuests / questProgress / claimable / badges` | 2 endroits (fin de session `renderReview()` `compact:true` ET `renderStats()` complet), **retirés d’app.js en v211** | **EN RÉSERVE** (non chargé, `ST.qdone` intact). Zéro localStorage. Réclamation → `onClaim(questId, bonusXp)` : app.js pose `ST.qdone.ids[id]=true` et crédite l'XP. **Ids de quêtes et de badges ÉTERNELS** (P11). Retour prévu SOUS FORME DE CÉLÉBRATION (animation/son), pas un bloc statique. |
+| `player.js` | `SORI_PLAYER.renderCard(container, {tracks, rate, audioBase})`, `.stop()`, `pure.MODES / filterTracks` | **EN RÉSERVE** — non chargé depuis v211, branché nulle part (aucun appel `SORI_PLAYER` dans app.js) | Zéro localStorage, zéro écriture ST. UN SEUL élément `Audio` réutilisé (exigence Android/MediaSession). Utilitaires recopiés volontairement (zéro couplage). |
 | `scenarios-data.js` | `window.SCENARIOS = [...]` (données pures, vérifiées par relecture native) | — | LE fichier à éditer pour un scénario (R13). Ids éternels (clés de `ST.scen`). |
 | `scenarios.js` | `SORI_SCENARIOS.renderList(container, {speak, onAnswer, getBest, setBest})` | `renderTrip()`. Records persistés par app.js dans `ST.scen[id]` via `setBest` ; journalisation via `onAnswer(ok)` → `logAnswer(ok, "scenario")` | Zéro localStorage. Ne touche pas la planification (journal seulement). |
 | `typing.js` | `SORI_TYPING.render(container, {item, speak, onReveal, onResult})` + `pure.normalize / judge` | Dispatch de `renderReview()` : stage 5, `type==="word"`, **opt-in** `ST.set.typing===true`, 50 % du temps. Révélation → `showTrivia` ; verdict → `onResult(ok)` → `afterAnswer(it, ok, hasTrivia, "type")` | Zéro localStorage. Saisie à l'IME coréen : normalize NFC + juge Levenshtein syllabique (exact/presque/espacement) ; en cas d'écart, l'UTILISATEUR tranche (faute de frappe IME vs vraie erreur). Jamais bloquant sans clavier coréen (lien « je ne peux pas taper » → auto-évaluation). Kind journalisé : `type`. |
@@ -1970,6 +1989,14 @@ ne l'édite pas dans un éditeur, passe par Python :
 - [ ] 3. Test local : réponds à une carte qui a du trivia — l'encart (exemple + 활용 + 💡) doit
       s'afficher après la réponse, correctement encodé, avec le bouton « Continuer → ».
 - [ ] 4. Release → **R7**.
+
+### R2 bis — Corriger ou préciser la traduction d'une carte (`tools/gloses.json`)
+
+- [ ] 1. Édite `tools/gloses.json` : `parMot` (clé = mot coréen) pour départager des mots à la traduction proche,
+      `parId` (clé = id) pour corriger une seule carte. Français uniquement dans `parMot` : ce texte sert d'énoncé en
+      production, ni hangul ni romanisation.
+- [ ] 2. `node tools/apply_gloses.mjs`, puis `node tools/story_sens.mjs` si le mot figure dans l'Histoire.
+- [ ] 3. `node --test tests/*.mjs` → vert, puis release **R7**.
 
 ### R3 — Étendre l'audio natif
 
@@ -2924,7 +2951,7 @@ n'est plus qu'un signe grand et lumineux posé dans le vide. Le sommaire lui-mê
 **numéro d'un chapitre lu passe au vermillon** (`ST.story.lus`, affichage seul).
 
 **Le mot-à-mot a besoin du sens français** : `tools/story_sens.mjs` fabrique `docs/story-sens.js`
-depuis le deck (+ les discriminants de `GLOSS_FIX`). **22 gloses ont dû être corrigées** : ce sont
+depuis le deck. **22 gloses ont dû être corrigées** : ce sont
 des homographes dont l'histoire emploie l'autre sens — 시 l'heure et non la ville, 개 le compteur
 et non le chien, 씨 le titre et non la graine, 쓰다 écrire et non « être amer », 이 « ce » et non
 « deux », 일 le travail et non « un ». Sans elles le mot-à-mot enseignait des contresens.

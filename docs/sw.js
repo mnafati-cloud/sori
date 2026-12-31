@@ -1,12 +1,12 @@
 /* Sori service worker — network-first (mises à jour auto), repli cache (hors-ligne) */
-const CACHE = "sori-v210";
+const CACHE = "sori-v211";
 const ASSETS = ["./", "./index.html", "./style.css", "./themes.css", "./themes.js",
                 "./engine.js", "./first-recall.js", "./backup.js", "./app.js", "./data.js", "./extra.js",
                 "./production-data.js", "./production.js", "./progress.js", "./keyboard.js",
                 "./images-data.js", "./offline.js", "./images.js",
-                "./events-data.js", "./events.js", "./search.js", "./exam.js", "./quests.js", "./typing.js", "./numbers.js", "./structure.js", "./placement.js", "./conversation.js",
+                "./events-data.js", "./events.js", "./search.js", "./typing.js", "./numbers.js", "./conversation.js",
                 "./grammar.js", "./grammar-data.js", "./gramex.js", "./story.js", "./story-data.js", "./story-sens.js",
-                "./scenarios-data.js", "./scenarios.js", "./player.js",
+                "./scenarios-data.js", "./scenarios.js",
                 "./fonts/nanum-myeongjo-bold-sub.woff2", "./fonts/alegreya-bold-sub.woff2",
                 "./fonts/caveat-bold-sub.woff2",
                 "./audio/index.js", "./manifest.json", "./icon-192-v3.png", "./icon-512-v3.png"];

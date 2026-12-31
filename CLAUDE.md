@@ -12,10 +12,10 @@ Illustrations générées et pipeline de reprise : **`IMAGES.md`**. Sources dans
 1. **Ne jamais casser le schéma localStorage `sori-state-v1`.** Ne renomme jamais la clé. Ne change jamais la sémantique de `s`/`i`/`d`/`e`/`ok`/`ko`. Additif seulement : un nouveau réglage = une nouvelle clé dans `DEF_SET` (engine.js) **ET la mise à jour du test contractuel `tests/engine.test.mjs` (assert.deepEqual sur DEF_SET) dans le MÊME commit** — la migration douce de `loadState()` fait le reste. `DEF_SET` actuel = `{newPerDay:12, kitFirst:true, rate:0.9, listenN:10, sessionMax:120, mute:false, autoplay:true, adaptive:false, typing:false, report:false, exaudio:false, wordgloss:false, reverse:false, scheduler:"fsrs", fsrsRetention:0.9, grade4:true, fsrsPersonal:true, aura:"auto", production:true, images:true}` (`fsrsPersonal` = poids FSRS ajustés aux données de l'utilisateur, cf. MAINTENANCE v81 ; toggle rollback vers les génériques. `aura` = halo de difficulté en révision : "auto"/"always"/"never", v136).
 2. **Un id est ÉTERNEL — tous les ids.** Items du seed (`docs/data.js`), événements (`events-data.js`, clés de `ST.evDismiss`), quêtes et badges (`quests.js`, clés de `ST.qdone`), scénarios (`scenarios-data.js`, clés de `ST.scen`) : ne jamais changer, réutiliser ni supprimer un id existant. La progression du téléphone ne référence le contenu que par id.
 3. **Ne jamais pousser `tools/snapshot.anki2` ni `sori-export-*.json`.** Données personnelles, repo PUBLIC. Ils sont dans `.gitignore` — ne l'affaiblis jamais. Les exports lus depuis le cloud `sori-data` (recette R15) ne doivent JAMAIS finir dans un repo.
-4. **`node --test tests/*.mjs` doit être 100 % vert avant chaque push** (163 tests dans 12 fichiers au 22/08/2026 — engine, adaptive, fsrs, rescue, gramex, grammar, story, conversation, hint, placement, slot, structure ; la forme `node --test tests/` casse sous Node 22). En plus : `node --check` sur chaque JS de `docs/` modifié (la CI le fait sur tous). Un test rouge = tu ne pousses pas, point.
-5. **Bump `CACHE` dans `docs/sw.js`** (+1, ex. `sori-v18` → `sori-v19`) à chaque release qui touche `docs/`. Fichier JS/CSS ajouté dans `docs/` = aussi l'ajouter à `ASSETS` dans sw.js. Ne JAMAIS retirer l'exclusion du cache `"sori-audio-store"` dans `activate` (c'est l'audio hors-ligne téléchargé par l'utilisateur).
+4. **`node --test tests/*.mjs` doit être 100 % vert avant chaque push** (283 tests dans 22 fichiers au 31/12/2026 ; la forme `node --test tests/` casse sous Node 22). En plus : `node --check` sur chaque JS de `docs/` modifié (la CI le fait sur tous). Un test rouge = tu ne pousses pas, point.
+5. **Bump `CACHE` dans `docs/sw.js`** (+1, ex. `sori-v18` → `sori-v19`) à chaque release qui touche `docs/`. Fichier JS/CSS ajouté dans `docs/` = aussi l'ajouter à `ASSETS` dans sw.js. Ne JAMAIS retirer l'exclusion du cache `"sori-audio-store"` dans `activate` ni `"sori-image-store"` (audio et illustrations hors-ligne téléchargés par l'utilisateur).
 6. **`docs/engine.js` = logique pure, contractuelle.** Aucun accès DOM, `window`, ou localStorage dedans. `computeAnswerLegacy` est **GELÉ À VIE** (référence phase 1 + shadow — ne le modifie sous aucun prétexte). Le reste se modifie uniquement via la recette R6 de MAINTENANCE.md (tests d'abord).
-7. **Ne jamais éditer à la main les fichiers générés** : `docs/data.js` (par `tools/build_data.py`), `docs/audio/index.js` + les `.mp3` (par `tools/make_audio.py`), `docs/extra.js` (par `merge_extra.py`/`merge_pack.py` ou la recette R2). Nouveau contenu → packs `tools/packs/*.json` (recettes R1/R11).
+7. **Ne jamais éditer à la main les fichiers générés** : `docs/data.js` (par `tools/build_data.py`), `docs/audio/index.js` + les `.mp3` (par `tools/make_audio.py`), `docs/extra.js` (par `merge_extra.py`/`merge_pack.py` ou la recette R2), `docs/images-data.js`. Corriger la traduction d'une carte = `tools/gloses.json` puis `node tools/apply_gloses.mjs` (recette R2 bis). Nouveau contenu → packs `tools/packs/*.json` (recettes R1/R11).
 8. **Toujours tester en local avant de pousser** : serveur local + une carte de chaque onglet (Réviser, Exercices, Progrès) + les modules touchés (checklist §7 de MAINTENANCE.md).
 9. **Ne jamais conseiller ni déclencher « Effacer les données du site »** sur le téléphone : cela détruit le localStorage, donc toute la progression.
 10. **Dans le doute : ne pousse pas.** Demande, ou fais moins.
@@ -25,16 +25,15 @@ Illustrations générées et pipeline de reprise : **`IMAGES.md`**. Sources dans
 Couche 1  docs/engine.js       moteur pur (planification legacy GELÉE + adaptative, file,
                                distracteurs, ease) — testé sous Node, contractuel
 Couche 1b MODULES autonomes    production.js + production-data.js (phrases sans aide, PRODUCTION.md) ·
-                               themes.js · events.js · search.js · exam.js · quests.js ·
-                               player.js · scenarios.js · typing.js · numbers.js ·
+                               themes.js · events.js · search.js · scenarios.js ·
+                               typing.js · numbers.js ·
                                gramex.js (exercice de grammaire : conjugaison jamo + phrases
-                               à trou + repérage, testé par tests/gramex.test.mjs) ·
-                               placement.js (test de niveau adaptatif) — voir pattern
+                               à trou + repérage, testé par tests/gramex.test.mjs)
+                               — voir pattern
 Couche 2  docs/app.js          UI + exercices + audio + import/export + cloud backup/restore +
                                son (WebAudio) + annulation + rapports 🐞 + Réglages en surcouche
                                (⚙️ header → openSettings) — SEUL fichier qui lit/écrit
-                               localStorage "sori-state-v1". Gamification en veille : drapeaux
-                               SHOW_QUESTS/SHOW_EXAM en tête (quêtes/bilan masqués, modules gardés)
+                               localStorage "sori-state-v1".
 Couche 3  contenu généré       data.js (SEED ~7997 items) · extra.js (EXTRA : trivia ex/exFr/
                                conj/note + gloses mot-à-mot `gl`) · audio/*.mp3 (mot `<id>.mp3`
                                + phrase `<id>-ex.mp3`) + audio/index.js (AUDIO + AUDIO_EX) ·
@@ -46,14 +45,15 @@ Couche 4  état                 localStorage téléphone : "sori-state-v1" (prog
 ```
 **LE PATTERN MODULE CONTRACTUEL** (la convention du projet — tout nouveau module s'y conforme) :
 - IIFE double environnement : `module.exports` sous Node ET `root.SORI_X` dans le navigateur — la partie pure (`SORI_X.pure`) est testable sans DOM ;
-- exemple canonique récent : `numbers.js` (entraîneur de nombres à l'oreille) — `SORI_NUMBERS.pure` = convertisseurs nombre→hangul (sino/native/price/time/date/quantity) + `makeExercise`, tous purs ; `renderCard` branché dans `renderListen()` d'app.js ;
+- exemple canonique récent : `numbers.js` (entraîneur de nombres à l'oreille) — `SORI_NUMBERS.pure` = convertisseurs nombre→hangul (sino/native/price/time/date/quantity) + `makeExercise`, tous purs ; `renderCard` branché dans `openNumbers()` d'app.js ;
 - **ZÉRO accès localStorage** dans le module (seule exception : themes.js et SA clé `sori-theme`) — l'état entre et sort via `opts` et des callbacks (`onClaim`, `onDismiss`, `onFinish`, `setBest`…) que `app.js` branche sur `ST` ;
 - l'intégration se fait **UNIQUEMENT dans app.js** (un bloc `if(window.SORI_X){...}` dans le render de l'onglet) — l'app doit marcher si le module ou ses données sont absents ;
 - le CSS est injecté par le module (préfixe `.module-*`, une seule fois) en n'utilisant QUE les variables `:root` de style.css ; tout texte passe par `esc(...)`.
 
 **Ordre de chargement (docs/index.html, NE PAS le changer)** :
 `<head>` : style.css → themes.css → **themes.js** (avant le rendu : zéro flash de thème) ;
-fin de `<body>` : `data.js → extra.js → audio/index.js → player.js → engine.js → events-data.js → events.js → search.js → exam.js → scenarios-data.js → scenarios.js → quests.js → typing.js → numbers.js → structure.js → grammar-data.js → grammar.js → gramex.js → story-data.js → story-sens.js → story.js → conversation.js → placement.js → app.js` → enregistrement du service worker.
+fin de `<body>` : `data.js → extra.js → audio/index.js → engine.js → events-data.js → events.js → search.js → scenarios-data.js → scenarios.js → typing.js → numbers.js → grammar-data.js → grammar.js → gramex.js → story-data.js → story-sens.js → story.js → conversation.js → backup.js → production-data.js → production.js → images-data.js → offline.js → images.js → progress.js → keyboard.js → first-recall.js → app.js` → enregistrement du service worker.
+**Modules en réserve, NON chargés depuis la v211** : `player.js`, `exam.js`, `quests.js`, `structure.js`, `placement.js`. Leurs fichiers, leurs tests et leurs clés d'état (`ST.qdone`, `ST.exams`, `ST.placement`, `ST.strPos`) sont conservés ; les réactiver = balise dans index.html + `ASSETS` + un bloc dans app.js.
 Règle : les `*-data.js` avant leur moteur, tous les modules avant `app.js`, `engine.js` avant `app.js`.
 
 ## Carte du repo
@@ -69,19 +69,23 @@ docs/                 l'app servie telle quelle par GitHub Pages
   audio/              MP3 natifs mots `<id>.mp3` (7997) + phrases `<id>-ex.mp3` (7471) ~254 Mo + index.js
   .github/workflows/pages.yml  déploiement Pages via GitHub Actions (upload-pages-artifact + deploy-pages)
   events-data.js + events.js       événements (countdown/message/challenge)
-  search.js           dictionnaire FR⇄KR + choseong      exam.js  bilan TOPIK-lite (3 profils + chrono)
-  quests.js           quêtes du jour + badges            player.js  écoute passive MediaSession
+  search.js           dictionnaire FR⇄KR + choseong    
+  backup.js           format compact des sauvegardes (SORI_BACKUP.pack / unpack — toujours unpack pour lire)
+  production-data.js + production.js  phrases à produire sans aide (PRODUCTION.md)
+  images-data.js + images.js  illustrations (IMAGES.md)   offline.js  téléchargement hors ligne
+  progress.js         programme et projections de Progrès    keyboard.js  clavier Android
+  first-recall.js     essai de rappel le jour même (120 nouveaux mots, v209)
+  EN RÉSERVE (non chargés) : player.js écoute passive · exam.js bilan TOPIK-lite · quests.js quêtes et badges
+                      · structure.js phrase à ordonner · placement.js test de niveau
   scenarios-data.js + scenarios.js  simulations dialoguées
   typing.js           saisie hangul (production tapée, stage 5, opt-in ST.set.typing)
   numbers.js          entraîneur de nombres à l'oreille (prix/heures/dates/quantités, onglet Exercices)
   grammar-data.js + grammar.js   inventaire de ~34 structures A1-B1 + taggeur jamo + profil grammatical
   gramex.js           exercice de grammaire (conjugaison à pièges jamo, phrases à trou, repérage)
   story-data.js + story-sens.js + story.js   Histoire « 미소 카페 » (feuilleton, chapitres ouverts par le profil)
-  structure.js        exercice Structure de phrase — chargé mais DORMANT (lanceur décâblé v67)
   fonts/              polices sous-ensemble embarquées (myeongjo hangul, alegreya, caveat)
   conversation.js     conversation IA en coréen (STT navigateur → LLM Anthropic/OpenAI → TTS) ;
                       clés API dans localStorage "sori-conv-cfg" (JAMAIS dans ST/export cloud)
-  placement.js        test de niveau ADAPTATIF (escalier par bande cefr → estimation CEFR/TOPIK)
   .nojekyll           DÉSACTIVE Jekyll sur GitHub Pages (obligatoire : 7000+ fichiers → builds fiables)
   sw.js               service worker network-first (CACHE à bump)   manifest.json, icônes
   design/             pages de test autonomes (events-test, quests-test, exam-test,
@@ -91,6 +95,7 @@ tools/                scripts de build Python :
   build_data.py       seed depuis snapshot.anki2 + KIT + packs ; garde-fou anti-perte d'ids INTÉGRÉ
   merge_pack.py       intègre une vague de contenu (pack + regen + trivia) — recette R11
   make_audio.py       MP3 edge-tts, relançable : mots (`<id>.mp3`) + phrases (`<id>-ex.mp3`, `--ex`)
+  gloses.json + apply_gloses.mjs  traductions corrigées ou précisées, appliquées à data.js (R2 bis)
   merge_gloss.py      fusionne les gloses mot-à-mot du workflow 'sori-gloses' dans extra.js (recette R19)
   merge_levels.py     fusionne les niveaux CEFR (workflow 'sori-niveaux') dans extra.js (recette R20)
   merge_wave.py       intègre une VAGUE de contenu riche : data + trivia + cefr en une passe (recette R21)
@@ -99,9 +104,9 @@ tools/                scripts de build Python :
   packs-staged/       RÉSERVE : packs prêts mais non activés (actuellement vidée — voir README)
 tools/snapshot.anki2  collection Anki figée, GITIGNORÉE — n'existe que sur cette machine.
                       Sans elle, build_data.py ne tourne pas. Ne jamais la supprimer.
-tests/                12 fichiers *.test.mjs, 163 tests (engine verrouille le legacy · adaptive ·
-                      fsrs · rescue · gramex · grammar · story · conversation · hint · placement ·
-                      slot · structure) — lancer avec `node --test tests/*.mjs`
+tests/                22 fichiers *.test.mjs, 283 tests — lancer avec `node --test tests/*.mjs`
+tools/*_smoke.cjs     7 parcours Chromium (sauvegarde, phrases, écrans, Progrès, images, hors ligne, clavier),
+                      lancés par la CI ; en local : NODE_PATH vers playwright 1.63.0
 .github/workflows/ci.yml   CI : node --test + node --check sur tous les JS de l'app
 ALGORITHM.md          spec complète de l'ease adaptatif (constantes, phases, critères §7)
 MAINTENANCE.md        LE manuel : contrats de données, recettes R1-R22, pièges P1-P12, checklist
@@ -114,11 +119,14 @@ PROPOSITIONS.md       backlog historique d'évolutions
 # Serveur local (puis ouvrir http://localhost:8123)
 python -m http.server 8123 --directory docs
 
-# Tests (OBLIGATOIRE avant push) — 163 tests, 12 fichiers
+# Tests (OBLIGATOIRE avant push) — 283 tests, 22 fichiers
 node --test tests/*.mjs
 
 # Syntaxe de tous les JS de l'app (ce que fait la CI)
 for f in docs/*.js docs/audio/index.js; do node --check "$f" || break; done
+
+# Corriger la traduction d'une carte : éditer tools/gloses.json, puis
+node tools/apply_gloses.mjs           # --check pour vérifier seulement
 
 # Régénérer le seed — écrase docs/data.js ; ABANDONNE tout seul si un id disparaît.
 # Ids stables (hash), progression du téléphone intacte. Mettre à jour TODAY (ligne ~16) d'abord.
@@ -156,7 +164,7 @@ Le token vient du Git Credential Manager déjà configuré (`credential.helper=m
 afficher `$TOKEN` dans un log, ne jamais l'écrire dans un fichier du repo.
 
 ## Processus de release en 7 étapes
-1. `node --test tests/*.mjs` → tout vert (163 tests). Sinon STOP.
+1. `node --test tests/*.mjs` → tout vert (283 tests). Sinon STOP.
 2. `node --check` sur chaque JS de `docs/` modifié (la CI le refera sur tous — autant l'attraper ici).
 3. Si data.js / extra.js / audio / packs touchés : le garde-fou d'ids a tourné dans le build ; valider extra.js (recette R2.2), compter les items (`meta.counts`).
 4. Bump `CACHE` dans `docs/sw.js` (+1) ; `ASSETS` à jour si fichier JS/CSS ajouté dans `docs/`.

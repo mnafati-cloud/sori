@@ -32,6 +32,14 @@ test('offline images above the former file and byte limits reach the resumable d
   assert.ok(request.entries.reduce((sum,a)=>sum+a.bytes,0)>80*1024*1024);
 });
 const it={id:'pack-c3c6d557',kr:'우산',type:'word',stage:3,ok:1,ko:0};
+/* Une fiche garde la traduction du jour de sa validation. La carte peut avoir gagné depuis des
+   accents ou une précision (tools/gloses.json) ; tout autre écart reste une erreur. */
+const gloses=JSON.parse(fs.readFileSync(new URL('../tools/gloses.json',import.meta.url),'utf8'));
+const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').toLowerCase();
+function assertMeaning(seed,sense){
+  if(Object.hasOwn(gloses.parMot,seed.kr))assert.equal(seed.fr,gloses.parMot[seed.kr]);
+  else assert.equal(plain(seed.fr),plain(sense));
+}
 for(const batchId of ['actions-2026-10-25','actions-2026-10-26','actions-2026-10-26-02','situations-2026-10-26','quotidien-2026-10-26','vie-active-2026-10-26','gestes-et-lieux-2026-10-27','vie-pratique-2026-10-31','gestes-et-activites-2026-10-31','vie-quotidienne-2026-11-01','gestes-et-scenes-2026-11-04','gestes-et-contextes-2026-11-06','gestes-et-vie-courante-2026-11-07','gestes-et-situations-2026-11-13','gestes-et-usages-2026-11-18','gestes-et-relations-2026-11-18','gestes-et-nuances-2026-11-20','gestes-et-echanges-2026-11-24'])test(batchId+': scenes keep sense-specific reviewed assets out of graded image questions',()=>{
   const batch=JSON.parse(fs.readFileSync(new URL('../tools/images/batches/'+batchId+'.json',import.meta.url)));
   const inventory=JSON.parse(fs.readFileSync(new URL('../tools/images/inventory.json',import.meta.url)));
@@ -43,7 +51,7 @@ for(const batchId of ['actions-2026-10-25','actions-2026-10-26','actions-2026-10
   const hashes=new Set();
   for(const item of batch.items){
     const seed=ctx.window.SEED.items.find(x=>x.id===item.id),entry=inventory.items.find(x=>x.id===item.id),asset=D.items[item.id];
-    assert.equal(seed.kr,item.kr);assert.equal(seed.fr,item.sense);
+    assert.equal(seed.kr,item.kr);assertMeaning(seed,item.sense);
     assert.equal(ctx.window.EXTRA[item.id].cefr,item.cefr);assert.ok(levels.includes(item.cefr));
     assert.equal(entry.batch,batch.id);assert.equal(entry.status,'approved');assert.equal(item.status,'approved');
     assert.equal(entry.styleProfile,'pinceau-scenes-v1');assert.equal(asset.usage,'support');
@@ -71,7 +79,7 @@ test('all 54 approved mini-scenes have distinct support assets and recorded revi
   const ctx={window:{}};vm.runInNewContext(fs.readFileSync(new URL('../docs/data.js',import.meta.url),'utf8'),ctx);
   for(const item of batch.items){
     const seed=ctx.window.SEED.items.find(x=>x.id===item.id),entry=inventory.items.find(x=>x.id===item.id),asset=D.items[item.id];
-    assert.equal(seed.kr,item.kr);assert.equal(seed.fr,item.sense);assert.equal(entry.status,'approved');
+    assert.equal(seed.kr,item.kr);assertMeaning(seed,item.sense);assert.equal(entry.status,'approved');
     assert.equal(entry.styleProfile,'pinceau-scenes-v1');assert.equal(asset.usage,'support');
     assert.equal(asset.src,'./images/'+entry.asset);assert.equal(asset.alt,item.sense);assert.ok(asset.bytes<=64*1024);
     assert.deepEqual(asset.accepted,[]);assert.equal(I.eligible({...seed,stage:5,ok:1,ko:0},false,asset),false);
@@ -90,7 +98,7 @@ for(const [name,count,levels] of imageBatches)test(name+' contains '+count+' dis
   assert.equal(batch.items.length,count);assert.equal(new Set(batch.items.map(x=>x.id)).size,count);
   for(const b of batch.items){
     const seed=ctx.window.SEED.items.find(x=>x.id===b.id),entry=inventory.items.find(x=>x.id===b.id);
-    assert.equal(seed.kr,b.kr);assert.equal(seed.fr,b.sense);assert.equal(ctx.window.EXTRA[b.id].cefr,b.cefr);
+    assert.equal(seed.kr,b.kr);assertMeaning(seed,b.sense);assert.equal(ctx.window.EXTRA[b.id].cefr,b.cefr);
     assert.ok(levels.includes(b.cefr));assert.equal(entry.batch,batch.id);
     assert.equal(entry.status,'approved');assert.equal(entry.usage,b.usage);
     assert.equal(D.items[b.id]?.src,'./images/'+entry.asset,'each selected image is published');
@@ -122,7 +130,7 @@ test('배 homonyms resolve by card id to separate reviewed support images',()=>{
   const entries=[['1779706066098','Ventre'],['1780695436442','Poire (fruit)']];
   for(const [id,sense] of entries){
     const seed=ctx.window.SEED.items.find(x=>x.id===id),entry=D.items[id];
-    assert.equal(seed.kr,'배');assert.equal(seed.fr,sense);
+    assert.equal(seed.kr,'배');assertMeaning(seed,sense);
     assert.ok(entry,'a reviewed illustration exists for '+sense);
     assert.equal(images.asset(id),entry,'lookup uses the immutable card id');
     assert.equal(entry.alt,sense);assert.equal(entry.usage,'support');

@@ -1,9 +1,8 @@
 /* Fabrique docs/story-sens.js : le sens français de chaque lemme employé par le feuilleton,
    pour le mot-à-mot de l'écran Histoire.
 
-   Source = le deck lui-même (docs/data.js) + les discriminants de GLOSS_FIX (app.js) : le
-   mot-à-mot dit donc exactement ce que disent les cartes, et un discriminant ajouté là-bas
-   arrive ici sans rien recopier.
+   Source = le deck lui-même (docs/data.js, précisions de tools/gloses.json comprises) : le
+   mot-à-mot dit donc exactement ce que disent les cartes.
 
    CORRECTIONS : quelques lemmes sont des HOMOGRAPHES. La glose du deck est le sens appris,
    mais l'histoire en emploie un autre — 시 est l'heure et non la ville, 개 le compteur et non
@@ -45,9 +44,6 @@ for(const it of SEED.items){
   const k = String(it.kr).normalize("NFC");
   if(!gloss[k]) gloss[k] = it.fr;
 }
-const app = fs.readFileSync(path.join(racine, "docs/app.js"), "utf8");
-const m = app.match(/const GLOSS_FIX = \{([\s\S]*?)\n\};/);
-if(m) for(const mm of m[1].matchAll(/"([^"]+)":"([^"]*)"/g)) gloss[mm[1].normalize("NFC")] = mm[2];
 Object.assign(gloss, CORRECTIONS);
 
 const besoin = new Set();

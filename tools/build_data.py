@@ -190,6 +190,11 @@ for pf in sorted(glob.glob(os.path.join(PACKS_DIR, "*.json"))):
         if p.get("kit"): it["kit"] = True
         items.append(it); by_kr_all[kr] = it; pack_count += 1
 
+# ---------- traductions corrigées (tools/gloses.json, même règle que apply_gloses.mjs) ----------
+_gl = json.load(io.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gloses.json"), encoding="utf-8"))
+for it in items:
+    it["fr"] = _gl["parMot"].get(it["kr"], _gl["parId"].get(it["id"], it["fr"]))
+
 # ---------- groupes de confusion (mots seulement) ----------
 def root(kr):
     r = kr

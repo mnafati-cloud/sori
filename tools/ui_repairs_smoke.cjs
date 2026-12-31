@@ -59,6 +59,23 @@ let browser,page;
     assert.match(await retiredPage.title(),/^✔/,'existing '+demo+' contract checks: '+(await retiredPage.locator('#checks .fail').allTextContents()).join('; '));
   }
   await retired.close();
+  // Coller le jeton puis valider ou fermer : une seule surcouche, aucune erreur (31/12/2026).
+  const pasted=await browser.newContext();
+  await pasted.route('https://api.github.com/**',r=>r.abort());
+  await pasted.addInitScript(data=>localStorage.setItem('sori-state-v1',JSON.stringify(data)),initial);
+  const pastedPage=await pasted.newPage(),pasteErrors=[];pastedPage.on('pageerror',e=>pasteErrors.push(e.message));
+  await pastedPage.goto('http://127.0.0.1:'+server.address().port+'/');
+  for(const validate of [p=>p.locator('#ghtok').press('Enter'),p=>p.locator('#ghtok').press('Tab'),
+    p=>p.evaluate(()=>document.querySelector('#setclose').click())]){
+    await pastedPage.locator('#settings').click();
+    await pastedPage.locator('#ghtok').click();await pastedPage.keyboard.type('synthetic-token');
+    await validate(pastedPage);await pastedPage.waitForTimeout(100);
+    assert.ok(await pastedPage.locator('.settings').count()<=1,'one settings layer at most');
+    assert.equal(await pastedPage.evaluate(()=>localStorage.getItem('sori-gh-token')),'synthetic-token');
+    await pastedPage.evaluate(()=>{document.querySelector('#setclose')?.click();localStorage.removeItem('sori-gh-token');});
+    assert.equal(await pastedPage.locator('.settings').count(),0,'settings closed');
+  }
+  assert.deepEqual(pasteErrors,[]);await pasted.close();
   await page.locator('#tabs [data-tab="review"]').click();
   await page.locator(".production-input").waitFor();
   // Rapport réellement enregistré depuis la situation visible, même si Q pointe ailleurs.

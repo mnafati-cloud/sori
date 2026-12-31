@@ -35,8 +35,7 @@ for v in extra.values():
     chars.update(v.get("ex", "") or "")
 
 # réserve d'interface : salutations de l'accueil, sceau, marque, ponctuation, latin, chiffres
-# v102 : + MAJUSCULES accentuées, guillemets français, ponctuation des gloses (les GLOSS_FIX
-# d'app.js sont appliquées à l'exécution — leurs caractères ne sont pas dans data.js)
+# v102 : + MAJUSCULES accentuées, guillemets français, ponctuation des gloses
 chars.update("소리좋은아침이에요오후예저녁끝하루수고했어완료대화자유 .,!?~·—-()[]0123456789"
              "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
              "àâäçéèêëîïôöùûüœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒÆ«»…;:'’  %/+×†‹›")
