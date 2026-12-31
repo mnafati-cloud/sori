@@ -236,7 +236,7 @@ function logAnswer(ok, kind, r, rt, t=todayStr()){
   sfx(ok);                                  // feedback sonore immédiat (tous les modes journalisés)
   const l = ST.log[t] || (ST.log[t]={ok:0,ko:0,n:0,listen:0});
   if(!l.n && l.ok1 === undefined && l.ko1 === undefined){ l.ok1 = 0; l.ko1 = 0; }
-  l.n++; if(kind==="listen"||kind==="dictee"){ l.listen++; }
+  l.n++; if(kind==="listen"||kind==="dictee"||kind==="ear"){ l.listen++; }
   if(ok) l.ok++; else l.ko++;
   if(kind){
     l.k = l.k || {};
@@ -404,6 +404,7 @@ function reportCtx(){
       const it = eff(Q[QPOS]);
       c.carte = { id: it.id, kr: it.kr, stage: it.stage };
       c.pos = (QPOS+1) + "/" + Q.length;
+      if($screen.querySelector(".ear-card")) c.oreille = true;
       if($screen.querySelector(".images-card") && ST.imageReview) c.image={...ST.imageReview};
     }
     if(LASTANS) c.derniereReponse = LASTANS;
@@ -1142,11 +1143,12 @@ function openStory(){
 }
 
 /* ---------- mode Réviser ---------- */
+let EAR_OFF = false;   // « Pas de son » : cartes à l'oreille remises à l'écrit pour la session (ST.sess.ne)
 let Q = null, QPOS = 0, BONUS = false, COMBO = 0, SESSFAIL = [];
 /* la session en cours survit à un kill de l'app (Android) */
 function saveSess(){
   ST.sess = (BONUS || !Q) ? null : { d:todayStr(), q:Q, p:QPOS, pen:PENDING,
-    fp:[...FAILPOS], co:[...CONSOL], rp:[...REPRISE_IDS] };   // v68/v71 : sinon un kill transforme les vues blanches en révisions réelles
+    fp:[...FAILPOS], co:[...CONSOL], rp:[...REPRISE_IDS], ...(EAR_OFF?{ne:1}:{}) };   // v68/v71 : sinon un kill transforme les vues blanches en révisions réelles
   save();
 }
 /* One bounded attempt, tied to the existing card/queue occurrence. No image bytes or
@@ -1252,8 +1254,9 @@ function renderReview(){
     if(s && (s.d===todayStr() || s.d===addDays(todayStr(),-1)) && Array.isArray(s.q) && s.p < s.q.length){
       Q = s.q; QPOS = s.p; PENDING = s.pen||0; BONUS = false;   // reprise
       FAILPOS = new Map(s.fp||[]); CONSOL = new Set(s.co||[]); REPRISE_IDS = new Set(s.rp||[]);   // v68/v71 : transitoires restaurés
+      EAR_OFF = !!s.ne;
     } else {
-      Q = buildQueue(); QPOS = 0; BONUS = false; COMBO = 0; SESSFAIL = [];
+      Q = buildQueue(); QPOS = 0; BONUS = false; COMBO = 0; SESSFAIL = []; EAR_OFF = false;
       FAILPOS.clear(); CONSOL.clear();                            // v68 : jamais de marqueurs d'une file précédente
       REPRISE_IDS = new Set(REPRISE);                             // v71 : marqueur d'affichage dédié
       REPRISE.forEach(id => CONSOL.add(id)); REPRISE = [];        // v71 : les reprises sont des vues blanches
@@ -1406,7 +1409,8 @@ function renderReview(){
       /* v68 : alternance DÉTERMINISTE par carte (parité des réponses) — l'ancien tirage par rendu
          laissait 6% des cartes sans AUCUNE production sur 4 révisions (écart de stabilité ×13
          entre les extrêmes), et quitter/rouvrir re-tirait l'exercice. */
-      exoRecallRev(it);                          // sens inversé (compréhension) — alternative à parité
+      if(earCard(it)) exoEar(it);                // v212 : le même exercice, mot caché
+      else exoRecallRev(it);                     // sens inversé (compréhension) — alternative à parité
     } else {
       recall(false);                             // production sans aide, image si disponible
     }
@@ -1556,7 +1560,7 @@ function showTrivia(card, it){
    30 j sur l'état réel : -3,4 % de revues (-6,7 % en semaine 4, effet composé), pool i<=3 j
    107 -> 92. Suivi : rétention 8-30 j dans les sauvegardes ; retour à 2 si elle passe sous 0,88.
    Les QCM (vraie reconnaissance assistée) restent à Difficile. */
-const KIND_MAXGRADE = { qcm1:2, qcm2:2, qcm3:2, build:3, rec4:2, recrev:3, rec5:4, type:4, image:4 };
+const KIND_MAXGRADE = { qcm1:2, qcm2:2, qcm3:2, build:3, rec4:2, recrev:3, ear:3, rec5:4, type:4, image:4 };
 function maxGradeFor(it, kind){
   /* en mode « Production séparée » (reverse ON), le rappel inversé est l'exercice CANONIQUE de la
      carte recto (la production vit sur sa carte verso) → pas un exercice « aidé », plafond normal.
@@ -1786,7 +1790,7 @@ function gradeButtons(row, it, kind, capMax, onGrade){
   /* plafond ≤ Difficile (exercice aidé) : une seule note positive possible → paire binaire,
      comme le QCM. On transmet la note BRUTE (Bien) : afterAnswer plafonne pour la stabilité,
      la difficulté D reste sur la note choisie (v64, dissociation des canaux). */
-  if(ST.set.grade4 !== false && maxG > 2){
+  if((ST.set.grade4 !== false || kind === "ear") && maxG > 2){   // à l'oreille : « Difficile » = reconnu seulement à l'écrit
     row.classList.add("g4row");
     /* on n'offre que les notes atteignables : ex. rappel indicé → pas de « Facile » (plafond Bien). */
     const defs = [["Encore","btn ko",false,1],["Difficile","btn",true,2],["Bien","btn ok",true,3],["Facile","btn",true,4]];
@@ -1849,7 +1853,7 @@ function exoRecall(it, hinted){
   $screen.appendChild(card);
 }
 /* stage 4-5 (variante) : rappel inversé — je vois le coréen, je donne le sens */
-function exoRecallRev(it){
+function exoRecallRev(it, silent){
   window.SORI_IMAGES?.prepare?.(baseId(it.id));
   /* v115 (rapports 🐞 21/07) : plus d'instruction, plus d'icône 🔊 ni de zone à cliquer —
      toucher la carte (le mot compris) révèle le sens ; après, toucher le mot le fait réécouter. */
@@ -1868,7 +1872,58 @@ function exoRecallRev(it){
     });
   };
   $screen.appendChild(card);
-  if(ST.set.autoplay && !NAV) speak(it.kr, it.id);
+  if(ST.set.autoplay && !NAV && !silent) speak(it.kr, it.id);
+}
+/* v212 — carte à l'oreille : le son seul → toucher montre le mot écrit → toucher montre le sens.
+   Mêmes notes et même plafond que le sens inversé ; « Difficile » = reconnu seulement à l'écrit.
+   Le choix des mots vit dans ear.js. Le son étant la QUESTION, il est joué même sans lecture
+   automatique, et la carte redevient écrite s'il est injouable (MP3 absent hors connexion…). */
+let EAR_AMBIGUOUS = null;
+function earCard(it){
+  if(!window.SORI_EAR || ST.set.ear === false || ST.set.mute || EAR_OFF) return false;
+  if(FAILPOS.has(it.id) || CONSOL.has(it.id) || !AUDIO_IDS.has(String(baseId(it.id))) || !SORI_EAR.eligible(it)) return false;
+  EAR_AMBIGUOUS ||= SORI_EAR.ambiguous(SEED.items);
+  return !EAR_AMBIGUOUS.has(it.id);
+}
+function exoEar(it){
+  window.SORI_IMAGES?.prepare?.(baseId(it.id));
+  const card = el(`<div class="card center ear-card">
+    <button class="speak ear-play" aria-label="Écouter le mot">${SVG_SPK}</button>
+    <div class="ear-word"></div>
+    <div class="feedback"></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost ear-off">Pas de son</button></div></div>`);
+  let step = 0;                                   // 0 son seul · 1 mot écrit · 2 sens
+  const written = silent => { if(step || !card.isConnected) return; step = 2; card.remove(); exoRecallRev(it, silent); };
+  const play = ()=>{
+    try{
+      if(CURAUDIO) CURAUDIO.pause();
+      try{ speechSynthesis.cancel(); }catch(e){}
+      CURAUDIO = new Audio("./audio/"+baseId(it.id)+".mp3");
+      CURAUDIO.playbackRate = ST.set.rate || 0.9;
+      /* NotAllowedError : le navigateur attend un geste, le bouton suffit. AbortError : son remplacé. */
+      CURAUDIO.play().catch(e=>{ if(e.name!=="NotAllowedError" && e.name!=="AbortError") written(true); });
+    }catch(e){ written(true); }
+  };
+  card.querySelector(".ear-play").onclick = ev=>{ ev.stopPropagation(); play(); };
+  card.querySelector(".ear-off").onclick = ev=>{ ev.stopPropagation(); EAR_OFF = true; if(CURAUDIO) CURAUDIO.pause(); saveSess(); written(true); };
+  card.onclick = ()=>{
+    if(step === 0){
+      step = 1; armCooldown(200);
+      card.querySelector(".row").innerHTML = "";
+      card.querySelector(".ear-word").innerHTML = `<div class="big-kr">${esc(it.kr)}</div>`;
+      play();
+    } else if(step === 1){
+      step = 2; card.onclick = null;
+      revealAnswer(card,it,()=>{
+        armCooldown(200);
+        card.querySelector(".feedback").innerHTML = `<span class="kr">${esc(it.fr)}</span>`;
+        showTrivia(card, it);
+        gradeButtons(card.querySelector(".row"), it, "ear");
+      });
+    }
+  };
+  $screen.appendChild(card);
+  if(!NAV) play();
 }
 /* stage 3 (phrases) : construction de phrase façon Duolingo */
 function exoBuild(it){
@@ -2096,6 +2151,7 @@ function openSettings(){
     <label>Nouvelles cartes / jour <input type="number" id="npd" min="0" max="50" value="${ST.set.newPerDay}"></label>
     <label>Taille max de session <input type="number" id="smax" min="20" max="500" step="10" value="${ST.set.sessionMax||120}"></label>
     <label>Prononcer automatiquement <input type="checkbox" id="ap" ${ST.set.autoplay?"checked":""}></label>
+    <label title="Certains mots bien connus sont demandés par le son seul. Toucher la carte montre le mot écrit, toucher encore montre le sens.">Cartes à l’oreille (mot caché) <input type="checkbox" id="earchk" ${ST.set.ear!==false?"checked":""}></label>
     <label title="Coupe toute la synthèse vocale et les sons de l'app. v153 : le bouton du bandeau a été retiré, le réglage vit ici.">Couper le son <input type="checkbox" id="mutechk" ${ST.set.mute?"checked":""}></label>
     <label title="Halo vermillon pulsant autour du mot en révision. Adaptée = gradué par la difficulté FSRS (la plupart des cartes restent calmes, les ennemies brûlent). Toujours = sur tous les mots.">Aura de difficulté
       <select id="aura"><option value="auto" ${(ST.set.aura||"auto")==="auto"?"selected":""}>Adaptée</option><option value="always" ${ST.set.aura==="always"?"selected":""}>Toujours</option><option value="never" ${ST.set.aura==="never"?"selected":""}>Jamais</option></select></label>
@@ -2175,6 +2231,7 @@ function openSettings(){
   })();
   set.querySelector("#npd").onchange = e=>{ ST.set.newPerDay=Math.max(0,+e.target.value||0); save(); };
   set.querySelector("#smax").onchange= e=>{ ST.set.sessionMax=Math.max(20,+e.target.value||120); save(); };
+  set.querySelector("#earchk").onchange = e=>{ ST.set.ear=e.target.checked; EAR_OFF=false; save(); };
   set.querySelector("#ap").onchange  = e=>{ ST.set.autoplay=e.target.checked; save(); };
   set.querySelector("#mutechk").onchange = e=>{ ST.set.mute=e.target.checked;
     if(ST.set.mute) try{ speechSynthesis.cancel(); }catch(_){ } save(); };

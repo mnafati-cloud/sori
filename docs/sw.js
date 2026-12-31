@@ -1,7 +1,7 @@
 /* Sori service worker — network-first (mises à jour auto), repli cache (hors-ligne) */
-const CACHE = "sori-v211";
+const CACHE = "sori-v212";
 const ASSETS = ["./", "./index.html", "./style.css", "./themes.css", "./themes.js",
-                "./engine.js", "./first-recall.js", "./backup.js", "./app.js", "./data.js", "./extra.js",
+                "./engine.js", "./first-recall.js", "./ear.js", "./backup.js", "./app.js", "./data.js", "./extra.js",
                 "./production-data.js", "./production.js", "./progress.js", "./keyboard.js",
                 "./images-data.js", "./offline.js", "./images.js",
                 "./events-data.js", "./events.js", "./search.js", "./typing.js", "./numbers.js", "./conversation.js",

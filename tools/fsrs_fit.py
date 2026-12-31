@@ -98,7 +98,8 @@ def selftest(ref_path):
 # Tout autre kind est plafonné (≤ Difficile) : la note stockée est plafonnée, la note BRUTE d'un succès
 # était Bien(3) (bouton positif binaire) → gradeD = 3 (succès) / 1 (échec). Miroir de la dissociation v64.
 HIST_NO_RESCUE, HIST_RESCUE, UNCOUNTED = -3, -2, -1
-GRADE4_KINDS = {"rec5", "type", "image"}
+# "ear" (v212) propose Encore/Difficile/Bien sous un plafond Bien : là aussi, note stockée = note brute.
+GRADE4_KINDS = {"rec5", "type", "image", "ear"}
 
 def reconstruct_gradeD(note, kind, version=0):
     if kind == "type" and note == 2 and version >= 144:

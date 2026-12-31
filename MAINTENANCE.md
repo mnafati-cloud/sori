@@ -15,6 +15,19 @@
 
 ## Sommaire
 
+**v212 — Cartes à l'oreille dans Réviser (mots seuls).**
+- Une partie des cartes « coréen → sens » (`recrev`) est posée par le SON SEUL : `exoEar` (app.js), kind `ear`.
+  Toucher = mot écrit ; toucher encore = sens et notes. Aucune carte ajoutée à la session.
+- Choix : `docs/ear.js` (pur). Mot au stade 5, S et intervalle ≥ 4 j, sans échec récent, hors ennemies, MP3 présent, et
+  `(ok+ko)%4===0` : une rencontre `recrev` sur deux, sans hasard. `soundKey` écarte les mots de même prononciation
+  (빛/빗/빚, 매일/메일, 낫다/낮다). Une carte ratée ou en consolidation n'est pas redemandée au son dans la session.
+- Notes : toujours Encore / Difficile / Bien, même si la notation à 4 boutons est coupée (Difficile = reconnu
+  seulement à l'écrit). Plafond Bien, comme `recrev`. `tools/fsrs_fit.py` lit la note `ear` telle quelle.
+- « Pas de son » remet l'écrit pour la session (`ST.sess.ne`) ; réglage `ear` (défaut coché). Son coupé ou MP3
+  injouable : carte écrite. Tests `tests/ear.test.mjs` et `tools/ear_smoke.cjs`.
+- À relire après 2-3 semaines : `log[jour].k.ear` contre `k.recrev`, et la part de notes 2. Les phrases
+  d'exemple à l'oreille ne sont pas faites : à proposer seulement si l'exercice plaît. Cache `sori-v212`.
+
 **v211 — Entretien : code, chargement, traductions, documentation.**
 
 - **Réglages** : coller le jeton puis fermer pouvait lever « Failed to execute 'remove' ». Retirer la surcouche ôte le
@@ -1681,7 +1694,7 @@ les DEUX familles dans le cache `sori-audio-store`.
 | `v` | version du schéma | Actuellement 1. `loadState()` accepte `v>=1`. Passer à 2 exigerait une vraie migration — hors périmètre, ne le fais pas. |
 | `items[id]` | **delta** par item : `s` stage, `i` intervalle (jours), `d` due, `e` ease adaptative (float 2 déc., clampée [1.3, 3.0]), `ok`/`ko` compteurs | N'existe que pour les items déjà touchés. Chaque champ optionnel : `eff(id)` prend le delta s'il existe, sinon le seed. `e` absent ⇒ seed paresseux via `easeOf()` (ALGORITHM.md §3). Pattern **seed + delta** : le seed peut évoluer, le delta prime. |
 | `log[date]` | journal quotidien | `ok`/`ko`/`n` : compteurs globaux · `listen` : réponses des exercices d'écoute (kinds `listen`+`dictee`) · `xp` : XP gagnée ce jour (réponses + bonus de quêtes) · `ok1`/`ko1` : réponses **comptées** (1re présentation espacée non anticipée — la mesure « propre » de rétention) · `so`/`sn` : sommes des intervalles legacy (`so`) vs adaptatif (`sn`) sur les succès comptés (le « shadow » de la phase 1, cf. R16) · `k` : télémétrie par type d'exercice. |
-| `log[date].k[kind]` | `{o, x, t, c}` par exercice | `o`=réussites, `x`=échecs, `t`=somme des temps de réponse en **dixièmes de seconde**, `c`=réponses chronométrées. Kinds existants : `qcm1` (stage 0-1), `qcm2` (stage 2), `qcm3` (FR→KR), `build`, `rec4`, `rec5`, `recrev`, `type` (saisie hangul), `listen`, `dictee`, `scenario`, `nombres` (entraîneur numbers.js). Champ absent ⇒ 0, jamais d'erreur. |
+| `log[date].k[kind]` | `{o, x, t, c}` par exercice | `o`=réussites, `x`=échecs, `t`=somme des temps de réponse en **dixièmes de seconde**, `c`=réponses chronométrées. Kinds existants : `qcm1` (stage 0-1), `qcm2` (stage 2), `qcm3` (FR→KR), `build`, `rec4`, `rec5`, `recrev`, `ear` (mot à l'oreille, v212 ; compte aussi dans `listen`), `type` (saisie hangul), `listen`, `dictee`, `scenario`, `nombres` (entraîneur numbers.js). Champ absent ⇒ 0, jamais d'erreur. |
 | `intro[date]` | nouvelles cartes introduites ce jour | Plafonne l'introduction à `set.newPerDay`. |
 | `xp` | XP cumulée (entier) | Réponse juste : 10 + bonus combo (jusqu'à +20) ; réponse fausse : 2 ; quête réclamée : +30/50/80. Niveaux 급 par paliers (`XP_LEVELS` dans app.js) — plancher, jamais un plafond. |
 | `set` | réglages, fusionnés avec `DEF_SET` au chargement | **Migration douce** : `Object.assign({}, DEF_SET, s.set)`. `DEF_SET` (engine.js) = `{newPerDay:12, kitFirst:true, rate:0.9, listenN:10, sessionMax:120, mute:false, autoplay:true, adaptive:false, typing:false, report:false}` — verrouillé par le test contractuel (P10). `voice` s'ajoute quand l'utilisateur choisit une voix TTS. `adaptive` = bascule phase 2 (R16) ; `typing` = saisie hangul au stage 5 (opt-in) ; `report` = affiche le bouton 🐞 de la topbar (opt-in Réglages ; `wireReport()` met `#report.hidden = ST.set.report !== true`). |
@@ -1813,7 +1826,7 @@ et `summary.json` sont joints à l'artefact Actions `sori-backup-browser`.
 | 2 | QCM piégeux | `exoQcmKr2Fr` (`qcm2`) : idem, distracteurs `conf` (sosies) en premier. |
 | 3 | production débutante | Phrase de ≥3 mots → `exoBuild` (`build`, word bank). Sinon → `exoQcmFr2Kr` (`qcm3`). |
 | 4 | rappel indicé | `exoRecall(hinted=true)` (`rec4`) : FR + première syllabe → auto-évaluation. **40 %** du temps : `exoRecallRev` (`recrev`, KR→FR). |
-| 5 | rappel pur | `exoRecall(hinted=false)` (`rec5`) : FR seul. Même rotation 40 % de `recrev`. Si `ST.set.typing` (opt-in Réglages) : 50 % des MOTS passent en **saisie hangul** (`type`, module typing.js). |
+| 5 | rappel pur | `exoRecall(hinted=false)` (`rec5`) : FR seul. Même rotation 40 % de `recrev`. Si `ST.set.typing` (opt-in Réglages) : 50 % des MOTS passent en **saisie hangul** (`type`, module typing.js). Mots bien connus : un `recrev` sur deux passe à l'oreille (`ear`, v212). |
 
 ### 4.2 Les règles de planification — legacy GELÉE + extension adaptative
 

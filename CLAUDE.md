@@ -9,10 +9,10 @@ Manuel complet (contrats de données, recettes pas-à-pas, pièges vécus) : **`
 Illustrations générées et pipeline de reprise : **`IMAGES.md`**. Sources dans `tools/images/` ; `docs/images-data.js` est généré. Sans image validée et chargée, conserver l'exercice textuel. Le kind `image` est un rappel libre (notes 1–4), reconnu par le fit FSRS ; aucun nouveau planning par image.
 
 ## RÈGLES D'OR — à ne JAMAIS violer
-1. **Ne jamais casser le schéma localStorage `sori-state-v1`.** Ne renomme jamais la clé. Ne change jamais la sémantique de `s`/`i`/`d`/`e`/`ok`/`ko`. Additif seulement : un nouveau réglage = une nouvelle clé dans `DEF_SET` (engine.js) **ET la mise à jour du test contractuel `tests/engine.test.mjs` (assert.deepEqual sur DEF_SET) dans le MÊME commit** — la migration douce de `loadState()` fait le reste. `DEF_SET` actuel = `{newPerDay:12, kitFirst:true, rate:0.9, listenN:10, sessionMax:120, mute:false, autoplay:true, adaptive:false, typing:false, report:false, exaudio:false, wordgloss:false, reverse:false, scheduler:"fsrs", fsrsRetention:0.9, grade4:true, fsrsPersonal:true, aura:"auto", production:true, images:true}` (`fsrsPersonal` = poids FSRS ajustés aux données de l'utilisateur, cf. MAINTENANCE v81 ; toggle rollback vers les génériques. `aura` = halo de difficulté en révision : "auto"/"always"/"never", v136).
+1. **Ne jamais casser le schéma localStorage `sori-state-v1`.** Ne renomme jamais la clé. Ne change jamais la sémantique de `s`/`i`/`d`/`e`/`ok`/`ko`. Additif seulement : un nouveau réglage = une nouvelle clé dans `DEF_SET` (engine.js) **ET la mise à jour du test contractuel `tests/engine.test.mjs` (assert.deepEqual sur DEF_SET) dans le MÊME commit** — la migration douce de `loadState()` fait le reste. `DEF_SET` actuel = `{newPerDay:12, kitFirst:true, rate:0.9, listenN:10, sessionMax:120, mute:false, autoplay:true, adaptive:false, typing:false, report:false, exaudio:false, wordgloss:false, reverse:false, scheduler:"fsrs", fsrsRetention:0.9, grade4:true, fsrsPersonal:true, aura:"auto", production:true, images:true, ear:true}` (`fsrsPersonal` = poids FSRS ajustés aux données de l'utilisateur, cf. MAINTENANCE v81 ; toggle rollback vers les génériques. `aura` = halo de difficulté en révision : "auto"/"always"/"never", v136).
 2. **Un id est ÉTERNEL — tous les ids.** Items du seed (`docs/data.js`), événements (`events-data.js`, clés de `ST.evDismiss`), quêtes et badges (`quests.js`, clés de `ST.qdone`), scénarios (`scenarios-data.js`, clés de `ST.scen`) : ne jamais changer, réutiliser ni supprimer un id existant. La progression du téléphone ne référence le contenu que par id.
 3. **Ne jamais pousser `tools/snapshot.anki2` ni `sori-export-*.json`.** Données personnelles, repo PUBLIC. Ils sont dans `.gitignore` — ne l'affaiblis jamais. Les exports lus depuis le cloud `sori-data` (recette R15) ne doivent JAMAIS finir dans un repo.
-4. **`node --test tests/*.mjs` doit être 100 % vert avant chaque push** (283 tests dans 22 fichiers au 31/12/2026 ; la forme `node --test tests/` casse sous Node 22). En plus : `node --check` sur chaque JS de `docs/` modifié (la CI le fait sur tous). Un test rouge = tu ne pousses pas, point.
+4. **`node --test tests/*.mjs` doit être 100 % vert avant chaque push** (287 tests dans 23 fichiers au 31/12/2026 ; la forme `node --test tests/` casse sous Node 22). En plus : `node --check` sur chaque JS de `docs/` modifié (la CI le fait sur tous). Un test rouge = tu ne pousses pas, point.
 5. **Bump `CACHE` dans `docs/sw.js`** (+1, ex. `sori-v18` → `sori-v19`) à chaque release qui touche `docs/`. Fichier JS/CSS ajouté dans `docs/` = aussi l'ajouter à `ASSETS` dans sw.js. Ne JAMAIS retirer l'exclusion du cache `"sori-audio-store"` dans `activate` ni `"sori-image-store"` (audio et illustrations hors-ligne téléchargés par l'utilisateur).
 6. **`docs/engine.js` = logique pure, contractuelle.** Aucun accès DOM, `window`, ou localStorage dedans. `computeAnswerLegacy` est **GELÉ À VIE** (référence phase 1 + shadow — ne le modifie sous aucun prétexte). Le reste se modifie uniquement via la recette R6 de MAINTENANCE.md (tests d'abord).
 7. **Ne jamais éditer à la main les fichiers générés** : `docs/data.js` (par `tools/build_data.py`), `docs/audio/index.js` + les `.mp3` (par `tools/make_audio.py`), `docs/extra.js` (par `merge_extra.py`/`merge_pack.py` ou la recette R2), `docs/images-data.js`. Corriger la traduction d'une carte = `tools/gloses.json` puis `node tools/apply_gloses.mjs` (recette R2 bis). Nouveau contenu → packs `tools/packs/*.json` (recettes R1/R11).
@@ -52,7 +52,7 @@ Couche 4  état                 localStorage téléphone : "sori-state-v1" (prog
 
 **Ordre de chargement (docs/index.html, NE PAS le changer)** :
 `<head>` : style.css → themes.css → **themes.js** (avant le rendu : zéro flash de thème) ;
-fin de `<body>` : `data.js → extra.js → audio/index.js → engine.js → events-data.js → events.js → search.js → scenarios-data.js → scenarios.js → typing.js → numbers.js → grammar-data.js → grammar.js → gramex.js → story-data.js → story-sens.js → story.js → conversation.js → backup.js → production-data.js → production.js → images-data.js → offline.js → images.js → progress.js → keyboard.js → first-recall.js → app.js` → enregistrement du service worker.
+fin de `<body>` : `data.js → extra.js → audio/index.js → engine.js → events-data.js → events.js → search.js → scenarios-data.js → scenarios.js → typing.js → numbers.js → grammar-data.js → grammar.js → gramex.js → story-data.js → story-sens.js → story.js → conversation.js → backup.js → production-data.js → production.js → images-data.js → offline.js → images.js → progress.js → keyboard.js → first-recall.js → ear.js → app.js` → enregistrement du service worker.
 **Modules en réserve, NON chargés depuis la v211** : `player.js`, `exam.js`, `quests.js`, `structure.js`, `placement.js`. Leurs fichiers, leurs tests et leurs clés d'état (`ST.qdone`, `ST.exams`, `ST.placement`, `ST.strPos`) sont conservés ; les réactiver = balise dans index.html + `ASSETS` + un bloc dans app.js.
 Règle : les `*-data.js` avant leur moteur, tous les modules avant `app.js`, `engine.js` avant `app.js`.
 
@@ -75,6 +75,7 @@ docs/                 l'app servie telle quelle par GitHub Pages
   images-data.js + images.js  illustrations (IMAGES.md)   offline.js  téléchargement hors ligne
   progress.js         programme et projections de Progrès    keyboard.js  clavier Android
   first-recall.js     essai de rappel le jour même (120 nouveaux mots, v209)
+  ear.js              cartes à l'oreille : choix des mots, mots qui se prononcent pareil (v212)
   EN RÉSERVE (non chargés) : player.js écoute passive · exam.js bilan TOPIK-lite · quests.js quêtes et badges
                       · structure.js phrase à ordonner · placement.js test de niveau
   scenarios-data.js + scenarios.js  simulations dialoguées
@@ -104,8 +105,8 @@ tools/                scripts de build Python :
   packs-staged/       RÉSERVE : packs prêts mais non activés (actuellement vidée — voir README)
 tools/snapshot.anki2  collection Anki figée, GITIGNORÉE — n'existe que sur cette machine.
                       Sans elle, build_data.py ne tourne pas. Ne jamais la supprimer.
-tests/                22 fichiers *.test.mjs, 283 tests — lancer avec `node --test tests/*.mjs`
-tools/*_smoke.cjs     7 parcours Chromium (sauvegarde, phrases, écrans, Progrès, images, hors ligne, clavier),
+tests/                23 fichiers *.test.mjs, 287 tests — lancer avec `node --test tests/*.mjs`
+tools/*_smoke.cjs     8 parcours Chromium (sauvegarde, phrases, écrans, Progrès, images, hors ligne, clavier, oreille),
                       lancés par la CI ; en local : NODE_PATH vers playwright 1.63.0
 .github/workflows/ci.yml   CI : node --test + node --check sur tous les JS de l'app
 ALGORITHM.md          spec complète de l'ease adaptatif (constantes, phases, critères §7)
@@ -119,7 +120,7 @@ PROPOSITIONS.md       backlog historique d'évolutions
 # Serveur local (puis ouvrir http://localhost:8123)
 python -m http.server 8123 --directory docs
 
-# Tests (OBLIGATOIRE avant push) — 283 tests, 22 fichiers
+# Tests (OBLIGATOIRE avant push) — 287 tests, 23 fichiers
 node --test tests/*.mjs
 
 # Syntaxe de tous les JS de l'app (ce que fait la CI)
@@ -164,7 +165,7 @@ Le token vient du Git Credential Manager déjà configuré (`credential.helper=m
 afficher `$TOKEN` dans un log, ne jamais l'écrire dans un fichier du repo.
 
 ## Processus de release en 7 étapes
-1. `node --test tests/*.mjs` → tout vert (283 tests). Sinon STOP.
+1. `node --test tests/*.mjs` → tout vert (287 tests). Sinon STOP.
 2. `node --check` sur chaque JS de `docs/` modifié (la CI le refera sur tous — autant l'attraper ici).
 3. Si data.js / extra.js / audio / packs touchés : le garde-fou d'ids a tourné dans le build ; valider extra.js (recette R2.2), compter les items (`meta.counts`).
 4. Bump `CACHE` dans `docs/sw.js` (+1) ; `ASSETS` à jour si fichier JS/CSS ajouté dans `docs/`.
